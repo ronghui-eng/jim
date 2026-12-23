@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: jim-github-radar
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: SITE_PASSWORD
+        sync: false
