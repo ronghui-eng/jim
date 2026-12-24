@@ -198,9 +198,9 @@ $('exportVisible').onclick=()=>{
   const visible=new Set([...document.querySelectorAll('.project')].map(card=>card.dataset.url));
   const rows=items.filter(x=>visible.has(x.url));
   if(!rows.length){$('status').textContent='当前没有可导出的项目。';return;}
-  const fields=['项目名称','英文介绍','中文介绍','Star','Fork','Issue','编程语言','许可证','创建时间','更新时间','GitHub链接'];
+  const fields=['项目名称','英文介绍','中文介绍','我的备注','Star','Fork','Issue','编程语言','许可证','创建时间','更新时间','GitHub链接'];
   const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
-  const csv=[fields,...rows.map(x=>[x.name,x.description,translations.get(x.url)||'',x.stars,x.forks,x.openIssues,x.language,x.license,x.created,x.updated,x.url])].map(row=>row.map(quote).join(',')).join('\r\n');
+  const csv=[fields,...rows.map(x=>[x.name,x.description,translations.get(x.url)||'',projectNotes[x.url]||'',x.stars,x.forks,x.openIssues,x.language,x.license,x.created,x.updated,x.url])].map(row=>row.map(quote).join(',')).join('\r\n');
   const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='jim-当前项目列表-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(url);
   $('status').textContent='已导出 '+rows.length+' 个当前显示项目。';
