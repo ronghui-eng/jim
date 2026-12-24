@@ -1,6 +1,6 @@
 let password=sessionStorage.getItem('jim-site-session')||'', items=[], tab='all', category='all', feed='popular', page=1, hasMore=false, isLoadingMore=false, language='all', license='all', topicFilter='all', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]')), recentViewed=JSON.parse(localStorage.getItem('jim-recent-viewed')||'[]');
 const translations = new Map();
-let projectNotes=JSON.parse(localStorage.getItem('jim-project-notes')||'{}');
+let projectNotes=JSON.parse(localStorage.getItem('jim-project-notes')||'{}'), compareSelection=[];
 const translationCacheVersion = 'v4';
 const $=id=>document.getElementById(id);
 const dateText=value=>value?new Date(value).toLocaleDateString('zh-CN'):'未知';
@@ -98,7 +98,7 @@ function render(){
   $('projects').innerHTML=list.map(x=>{
     const zh=translations.get(x.url);
     const topics=(x.topics||[]).slice(0,5).map(t=>'<button type="button" class="topic topic-filter" data-topic="'+esc(t)+'" title="点击筛选此主题">'+esc(t)+'</button>').join('');
-    return `<article class="project" data-url="${esc(x.url)}"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p class="translated-description"><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="translated-description muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${Number(x.stars||0).toLocaleString()}</span><span>Fork ${Number(x.forks||0).toLocaleString()}</span><span>Issue ${Number(x.openIssues||0).toLocaleString()}</span><span>${esc(x.language)}</span><span>许可证 ${esc(x.license||'未注明')}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}${projectNotes[x.url]?'<p class="project-note"><strong>我的备注：</strong>'+esc(projectNotes[x.url])+'</p>':''}<div class="card-actions"><button class="note-project" data-url="${esc(x.url)}" data-name="${esc(x.name)}">${projectNotes[x.url]?'编辑备注':'添加备注'}</button><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}" data-url="${esc(x.url)}">查看详情</button><button class="copy-link" data-url="${esc(x.url)}">复制链接</button></div><div class="detail" hidden></div></article>`;
+    return `<article class="project" data-url="${esc(x.url)}"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p class="translated-description"><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="translated-description muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${Number(x.stars||0).toLocaleString()}</span><span>Fork ${Number(x.forks||0).toLocaleString()}</span><span>Issue ${Number(x.openIssues||0).toLocaleString()}</span><span>${esc(x.language)}</span><span>许可证 ${esc(x.license||'未注明')}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}${projectNotes[x.url]?'<p class="project-note"><strong>我的备注：</strong>'+esc(projectNotes[x.url])+'</p>':''}<div class="card-actions"><button class="compare-project" data-url="${esc(x.url)}">${compareSelection.includes(x.url)?'✓ 已加入对比':'加入对比'}</button><button class="note-project" data-url="${esc(x.url)}" data-name="${esc(x.name)}">${projectNotes[x.url]?'编辑备注':'添加备注'}</button><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}" data-url="${esc(x.url)}">查看详情</button><button class="copy-link" data-url="${esc(x.url)}">复制链接</button></div><div class="detail" hidden></div></article>`;
   }).join('')||'<p class="muted">没有找到项目</p>';
   $('summary').textContent='已加载 '+items.length+' 个项目 · 当前符合条件 '+document.querySelectorAll('.project').length+' 个 · 已收藏 '+saved.size+' 个'+(tab==='recent'?' · 最近浏览 '+recentViewed.length+' 个':'')+(topicFilter!=='all'?' · 主题：'+topicFilter:'');
   document.querySelectorAll('.details').forEach(b=>b.onclick=async()=>{
@@ -133,10 +133,15 @@ function render(){
     }catch(e){panel.textContent=e.message;}
   });
   document.querySelectorAll('.topic-filter').forEach(b=>b.onclick=()=>{topicFilter=b.dataset.topic;render();$('status').textContent='已按主题筛选：'+topicFilter+'；再次点击清空筛选可恢复全部。';});
+  document.querySelectorAll('.compare-project').forEach(b=>b.onclick=()=>{const url=b.dataset.url;if(compareSelection.includes(url))compareSelection=compareSelection.filter(x=>x!==url);else if(compareSelection.length>=3){$('status').textContent='最多同时对比 3 个项目，请先移除一个。';return;}else compareSelection.push(url);render();updateCompareBar();});
   document.querySelectorAll('.note-project').forEach(b=>b.onclick=()=>{const current=projectNotes[b.dataset.url]||'';const value=window.prompt('给 '+b.dataset.name+' 写备注（留空并确定可删除备注）：',current);if(value===null)return;const note=value.trim();if(note)projectNotes[b.dataset.url]=note;else delete projectNotes[b.dataset.url];localStorage.setItem('jim-project-notes',JSON.stringify(projectNotes));render();$('status').textContent=note?'项目备注已保存。':'项目备注已清除。';});
   document.querySelectorAll('.save').forEach(b=>b.onclick=()=>{saved.has(b.dataset.url)?saved.delete(b.dataset.url):saved.add(b.dataset.url);localStorage.setItem('github-radar-saved',JSON.stringify([...saved]));render();});
   document.querySelectorAll('.copy-link').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.url);b.textContent='已复制';}catch{b.textContent='复制失败';}setTimeout(()=>b.textContent='复制链接',1500);});
 }
+
+function updateCompareBar(){const bar=$('compareBar');if(!bar)return;bar.hidden=compareSelection.length===0;$('compareCount').textContent='已选择 '+compareSelection.length+' / 3 个项目';}
+function openCompare(){const selected=compareSelection.map(url=>items.find(x=>x.url===url)).filter(Boolean);if(selected.length<2){$('status').textContent='请至少选择 2 个项目再进行对比。';return;}const fields=[['项目名称',x=>x.name],['英文介绍',x=>x.description],['中文介绍',x=>translations.get(x.url)||'尚未翻译'],['我的备注',x=>projectNotes[x.url]||'无'],['Star',x=>Number(x.stars||0).toLocaleString()],['Fork',x=>Number(x.forks||0).toLocaleString()],['Issue',x=>Number(x.openIssues||0).toLocaleString()],['编程语言',x=>x.language||'未注明'],['许可证',x=>x.license||'未注明'],['创建时间',x=>dateText(x.created)],['更新时间',x=>dateText(x.updated)]];$('compareContent').innerHTML='<div class="compare-table-wrap"><table class="compare-table"><thead><tr><th>对比项目</th>'+selected.map(x=>'<th>'+esc(x.name)+'</th>').join('')+'</tr></thead><tbody>'+fields.map(([label,get])=>'<tr><th>'+label+'</th>'+selected.map(x=>'<td>'+esc(get(x))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';$('compareDialog').hidden=false;}
+$('openCompare').onclick=openCompare;$('closeCompare').onclick=()=>{$('compareDialog').hidden=true;};$('clearCompare').onclick=()=>{compareSelection=[];render();updateCompareBar();};$('compareDialog').addEventListener('click',e=>{if(e.target===$('compareDialog'))$('compareDialog').hidden=true;});
 
 function safeUrl(url){
   try{const u=new URL(url,location.href);return ['http:','https:','mailto:'].includes(u.protocol)?esc(u.href):'#';}catch{return '#';}
@@ -225,4 +230,5 @@ $('importSavedFile').onchange=async event=>{
   }catch(error){$('status').textContent='恢复收藏失败：'+error.message;}
   finally{event.target.value='';}
 };
+updateCompareBar();
 if(password){$('login').hidden=true;$('app').hidden=false;load();}
