@@ -1,4 +1,4 @@
-let password='', items=[], tab='all', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
+let password='', items=[], tab='all', category='all', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
 const translations = new Map();
 const translationCacheVersion = 'v3';
 const $=id=>document.getElementById(id);
@@ -52,6 +52,24 @@ async function translateDescriptions(){
   }
   $('status').textContent='翻译完成：'+(items.length-failed)+' 条成功'+(failed?'，'+failed+' 条失败':'')+'。'+(failureReasons.size?'失败原因：'+[...failureReasons].join('；'):'所有可翻译项目均已完成')+'。点击刷新可重试。';
 }
-function render(){const q=$('search').value.toLowerCase();const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&[x.name,x.description,x.language].join(' ').toLowerCase().includes(q));$('projects').innerHTML=list.map(x=>{const zh=translations.get(x.url);return `<article class="project"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${x.stars.toLocaleString()}</span><span>${esc(x.language)}</span></div><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button></article>`}).join('')||'<p class="muted">没有找到项目</p>';document.querySelectorAll('.save').forEach(b=>b.onclick=()=>{saved.has(b.dataset.url)?saved.delete(b.dataset.url):saved.add(b.dataset.url);localStorage.setItem('github-radar-saved',JSON.stringify([...saved]));render();});}
+function projectCategory(x){
+  const text=[x.name,x.description,x.language,...(x.topics||[])].join(' ').toLowerCase();
+  if(/artificial-intelligence|machine-learning|deep-learning|llm|generative-ai|chatgpt|模型|人工智能|\bai\b|pytorch|tensorflow/.test(text))return 'ai';
+  if(/developer-tools|framework|programming|compiler|javascript|typescript|python|rust|golang|java|代码|编程|开发|api|backend|frontend/.test(text))return 'dev';
+  if(/productivity|automation|cli|terminal|workflow|browser|工具|效率|automation|搜索|管理/.test(text))return 'tools';
+  if(/design|figma|ui|ux|svg|illustration|animation|creative|图像|绘图|设计|字体/.test(text))return 'design';
+  if(/data-science|database|analytics|visualization|科学|数据|数据库|可视化|统计/.test(text))return 'data';
+  return 'other';
+}
+function render(){
+  const q=$('search').value.toLowerCase();
+  const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&[x.name,x.description,x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q));
+  $('projects').innerHTML=list.map(x=>{
+    const zh=translations.get(x.url);
+    const topics=(x.topics||[]).slice(0,5).map(t=>'<span class="topic">'+esc(t)+'</span>').join('');
+    return `<article class="project"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${x.stars.toLocaleString()}</span><span>${esc(x.language)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button></article>`;
+  }).join('')||'<p class="muted">没有找到项目</p>';
+  document.querySelectorAll('.save').forEach(b=>b.onclick=()=>{saved.has(b.dataset.url)?saved.delete(b.dataset.url):saved.add(b.dataset.url);localStorage.setItem('github-radar-saved',JSON.stringify([...saved]));render();});
+}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-$('search').oninput=render;$('refresh').onclick=load;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));render();});
+$('search').oninput=render;$('refresh').onclick=load;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));render();});document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;document.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});
