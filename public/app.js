@@ -1,10 +1,22 @@
-let password='', items=[], tab='all', category='all', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
+let password='', items=[], tab='all', category='all', feed='popular', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
 const translations = new Map();
 const translationCacheVersion = 'v3';
 const $=id=>document.getElementById(id);
 $('loginBtn').onclick=async()=>{const p=$('password').value; $('loginMsg').textContent='正在验证…'; try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});const d=await r.json();if(!r.ok)throw Error(d.error);password=d.token;$('login').hidden=true;$('app').hidden=false;load();}catch(e){$('loginMsg').textContent=e.message;}};
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
-async function load(){ $('status').textContent='正在从 GitHub 获取热门项目…';try{const r=await fetch('/api/projects',{headers:{'x-site-password':password}});const d=await r.json();if(!r.ok)throw Error(d.error);items=d;translations.clear();$('status').textContent=`已加载 ${items.length} 个项目，正在使用免费翻译服务翻译中文介绍…`;render();translateDescriptions();}catch(e){$('status').textContent=e.message;}}
+async function load(nextFeed=feed){
+  feed=nextFeed;
+  document.querySelectorAll('[data-feed]').forEach(b=>b.classList.toggle('active',b.dataset.feed===feed));
+  $('status').textContent=feed==='latest'?'正在查找最近7天新创建的 GitHub 项目…':'正在从 GitHub 获取热门项目…';
+  try{
+    const r=await fetch('/api/projects?feed='+feed,{headers:{'x-site-password':password}});
+    const d=await r.json();
+    if(!r.ok)throw Error(d.error);
+    items=d;translations.clear();
+    $('status').textContent='已加载 '+items.length+' 个项目，正在使用免费翻译服务翻译中文介绍…';
+    render();translateDescriptions();
+  }catch(e){$('status').textContent=e.message;}
+}
 async function translateDescriptions(){
   let index=0, finished=0, failed=0;
   const failureReasons=new Set();
@@ -72,4 +84,4 @@ function render(){
   document.querySelectorAll('.save').forEach(b=>b.onclick=()=>{saved.has(b.dataset.url)?saved.delete(b.dataset.url):saved.add(b.dataset.url);localStorage.setItem('github-radar-saved',JSON.stringify([...saved]));render();});
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-$('search').oninput=render;$('refresh').onclick=load;document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));render();});document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;document.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});
+$('search').oninput=render;$('refresh').onclick=()=>load();document.querySelectorAll('[data-feed]').forEach(b=>b.onclick=()=>load(b.dataset.feed));document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));render();});document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;document.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});
