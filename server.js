@@ -50,47 +50,26 @@ app.get('/api/repo', async (req,res) => {
   } catch(e) { res.status(502).json({error:'读取项目详情失败：'+e.message}); }
 });
 const translationCache = new Map();
-async function timedFetch(url, options = {}, timeoutMs = 20000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { return await fetch(url, {...options, signal:controller.signal}); }
-  finally { clearTimeout(timer); }
-}
-async function translateWithGemini(text) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error('缺少 GEMINI_API_KEY：需要先在 Render 添加 Gemini API Key');
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + encodeURIComponent(key);
-  const response = await timedFetch(url, {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({
-      contents:[{parts:[{text:'请将下面的 GitHub 开源项目介绍准确翻译成简体中文。保留技术名词、产品名、代码标识和专有名词，不要解释，不要添加内容，只输出译文：\\n\\n'+text}]}],
-      generationConfig:{temperature:0.1, maxOutputTokens:500}
-    })
-  });
-  const data = await response.json().catch(()=>({}));
-  if (!response.ok) {
-    const message = data && data.error && data.error.message ? data.error.message : 'Gemini HTTP '+response.status;
-    throw new Error('Gemini API '+response.status+': '+message);
-  }
-  const translated = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts
-    ? data.candidates[0].content.parts.map(p=>p.text||'').join('').trim() : '';
-  if (!translated) throw new Error('Gemini 返回了空译文');
-  return translated;
-}
 app.get('/api/translate', async (req,res) => {
-  const text = String(req.query.text || '').trim().slice(0,500);
+  if (SITE_PASSWORD && req.get('x-site-password') !== SITE_PASSWORD) return res.status(401).json({error:'请先登录'});
+  const text = String(req.query.text || '').trim().slice(0,1800);
   if (!text) return res.json({translation:''});
   const cacheKey = text.toLowerCase();
   if (translationCache.has(cacheKey)) return res.json({translation:translationCache.get(cacheKey),cached:true});
   try {
-    const translation = await translateWithGemini(text);
-    translationCache.set(cacheKey, translation);
-    if (translationCache.size > 1000) translationCache.delete(translationCache.keys().next().value);
+    const params = new URLSearchParams({client:'gtx',sl:'en',tl:'zh-CN',dt:'t',q:text});
+    const response = await timedFetch('https://translate.googleapis.com/translate_a/single?'+params.toString(), {'headers':{'Accept':'application/json'}}, 20000);
+    if (!response.ok) throw new Error('Google 翻译 HTTP '+response.status);
+    const data = await response.json();
+    const parts = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : [];
+    const translation = parts.map(part=>Array.isArray(part)?part[0]||'':'').join('').trim();
+    if (!translation || translation.toLowerCase() === text.toLowerCase()) throw new Error('Google 翻译没有返回有效内容');
+    translationCache.set(cacheKey,translation);
+    if (translationCache.size > 2000) translationCache.delete(translationCache.keys().next().value);
     return res.json({translation});
   } catch (e) {
-    console.error('Translation failed:', e.message);
-    return res.status(e.message.startsWith('缺少 GEMINI_API_KEY') ? 503 : 502).json({error:'翻译失败',details:[e.message]});
+    console.error('Free translation failed:',e.message);
+    return res.status(502).json({error:'免费翻译服务暂时不可用',details:e.message});
   }
 });
 app.get('*', (req,res) => res.sendFile(path.join(__dirname,'public','index.html')));
