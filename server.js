@@ -108,59 +108,30 @@ app.get('/api/translate', async (req,res) => {
   if (!text) return res.json({translation:''});
   const cacheKey = text.toLowerCase();
   if (translationCache.has(cacheKey)) return res.json({translation:translationCache.get(cacheKey),cached:true});
-  // 首选用户自己的 Google Apps Script 翻译服务，避开共享免费 API 的公共额度和 429。
   const appsScriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL;
-  if (appsScriptUrl) {
-    try {
-      const params = new URLSearchParams({text});
-      const response = await timedFetch(appsScriptUrl + (appsScriptUrl.includes('?') ? '&' : '?') + params.toString(), {
-        headers:{'Accept':'application/json','User-Agent':'jim-github-project-explorer/1.0'}
-      }, 25000);
-      const data = await response.json().catch(()=>({}));
-      if (!response.ok) throw new Error('Google Apps Script HTTP '+response.status);
-      const translation = String(data.translation || '').trim();
-      if (!translation || translation.toLowerCase() === text.toLowerCase()) throw new Error(data.error || 'Google Apps Script 未返回有效译文');
-      translationCache.set(cacheKey,translation);
-      return res.json({translation,provider:'Google Apps Script'});
-    } catch (e) {
-      console.error('Google Apps Script translation failed:',e.message);
+  if (!appsScriptUrl) return res.status(503).json({error:'尚未连接 Google Apps Script 翻译服务，请在 Render 设置 GOOGLE_APPS_SCRIPT_URL。'});
+  try {
+    const params = new URLSearchParams({text});
+    const response = await timedFetch(appsScriptUrl + (appsScriptUrl.includes('?') ? '&' : '?') + params.toString(), {
+      headers:{'Accept':'application/json','User-Agent':'jim-github-project-explorer/1.0'}
+    }, 30000);
+    const body = await response.text();
+    let data;
+    try { data = JSON.parse(body); }
+    catch (_) {
+      const preview = body.replace(/<script[\\s\\S]*?<\\/script>/gi,' ').replace(/<style[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim().slice(0,180);
+      const host = (()=>{try{return new URL(response.url).host;}catch(_){return 'unknown';}})();
+      throw new Error('Google Apps Script 没有返回 JSON（HTTP '+response.status+'，最终地址 '+host+'，内容类型 '+(response.headers.get('content-type')||'未知')+'）。响应内容：'+(preview||'空白')+'。请检查 Web App 是否部署为“执行身份：我自己、访问权限：任何人”，并使用 /exec 结尾的部署网址。');
     }
-  }
-  const errors = [];
-  // 先用有明确免费额度的 MyMemory；超过其限制时自动切换到独立的 LibreTranslate 公共镜像。
-  try {
-    const translation = await translateWithMyMemory(text);
+    if (!response.ok) throw new Error('Google Apps Script HTTP '+response.status+'：'+(data.error||'请求失败'));
+    const translation = String(data.translation || '').trim();
+    if (!translation || translation.toLowerCase() === text.toLowerCase()) throw new Error(data.error || 'Google Apps Script 返回了空译文。请检查 Apps Script 的执行记录及 LanguageApp 授权。');
     translationCache.set(cacheKey,translation);
-    return res.json({translation,provider:'MyMemory'});
-  } catch (e) { errors.push(e.message); }
-  const mirrors = [
-    'https://translate.terraprint.co',
-    'https://trans.zillyhuhn.com',
-    'https://translate.foxhaven.cyou'
-  ];
-  for (const mirror of mirrors) {
-    try {
-      const translation = await translateWithLibreMirror(mirror,text);
-      translationCache.set(cacheKey,translation);
-      return res.json({translation,provider:'LibreTranslate'});
-    } catch (e) { errors.push(e.message); }
+    return res.json({translation,provider:'Google Apps Script'});
+  } catch (e) {
+    console.error('Google Apps Script translation failed:',e.message);
+    return res.status(502).json({error:'Google Apps Script 翻译失败：'+e.message});
   }
-  // Google 非官方接口只作为最后备用，不再是唯一翻译来源。
-  try {
-    const params = new URLSearchParams({client:'gtx',sl:'en',tl:'zh-CN',dt:'t',q:text});
-    const response = await timedFetch('https://translate.googleapis.com/translate_a/single?'+params.toString(), {
-      headers:{'Accept':'application/json','User-Agent':'Mozilla/5.0 (compatible; jim/1.0)'}
-    }, 12000);
-    if (!response.ok) throw new Error('Google HTTP '+response.status);
-    const data = await response.json();
-    const parts = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : [];
-    const translation = parts.map(part=>Array.isArray(part)?part[0]||'':'').join('').trim();
-    if (!translation || translation.toLowerCase() === text.toLowerCase()) throw new Error('Google 未返回有效译文');
-    translationCache.set(cacheKey,translation);
-    return res.json({translation,provider:'Google备用'});
-  } catch (e) { errors.push(e.message); }
-  console.error('All free translation providers failed:',errors.join(' | '));
-  return res.status(502).json({error:'当前所有免费翻译服务都暂时不可用，请稍后重试。',details:errors.join('；')});
 });
 app.get('*', (req,res) => res.sendFile(path.join(__dirname,'public','index.html')));
 app.listen(PORT, () => console.log(`GitHub Radar listening on ${PORT}`));
