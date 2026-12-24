@@ -66,8 +66,8 @@ async function translateDescriptions(){
   $('status').textContent='翻译完成：'+(items.length-failed)+' 条成功'+(failed?'，'+failed+' 条失败':'')+'。'+(failureReasons.size?'失败原因：'+[...failureReasons].join('；'):'所有可翻译项目均已完成')+'。点击刷新可重试。';
 }
 async function translateTextFree(text){
-  const clean=value=>String(value||'').replace(/\\s+/g,' ').trim();
-  const valid=value=>{const v=clean(value);return v&&v.toLowerCase()!==clean(text).toLowerCase()&&!/^\\[?\\s*(error|blocked|captcha)/i.test(v)?v:'';};
+  const clean=value=>String(value||'').replace(/\s+/g,' ').trim();
+  const valid=value=>{const v=clean(value);return v&&v.toLowerCase()!==clean(text).toLowerCase()&&!/^\[?\s*(error|blocked|captcha)/i.test(v)?v:'';};
   const parseGoogle=data=>{
     if(!Array.isArray(data))return '';
     const parts=Array.isArray(data[0])?data[0]:[];
