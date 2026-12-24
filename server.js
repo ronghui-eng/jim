@@ -108,6 +108,24 @@ app.get('/api/translate', async (req,res) => {
   if (!text) return res.json({translation:''});
   const cacheKey = text.toLowerCase();
   if (translationCache.has(cacheKey)) return res.json({translation:translationCache.get(cacheKey),cached:true});
+  // 首选用户自己的 Google Apps Script 翻译服务，避开共享免费 API 的公共额度和 429。
+  const appsScriptUrl = process.env.GOOGLE_APPS_SCRIPT_URL;
+  if (appsScriptUrl) {
+    try {
+      const params = new URLSearchParams({text});
+      const response = await timedFetch(appsScriptUrl + (appsScriptUrl.includes('?') ? '&' : '?') + params.toString(), {
+        headers:{'Accept':'application/json','User-Agent':'jim-github-project-explorer/1.0'}
+      }, 25000);
+      const data = await response.json().catch(()=>({}));
+      if (!response.ok) throw new Error('Google Apps Script HTTP '+response.status);
+      const translation = String(data.translation || '').trim();
+      if (!translation || translation.toLowerCase() === text.toLowerCase()) throw new Error(data.error || 'Google Apps Script 未返回有效译文');
+      translationCache.set(cacheKey,translation);
+      return res.json({translation,provider:'Google Apps Script'});
+    } catch (e) {
+      console.error('Google Apps Script translation failed:',e.message);
+    }
+  }
   const errors = [];
   // 先用有明确免费额度的 MyMemory；超过其限制时自动切换到独立的 LibreTranslate 公共镜像。
   try {
