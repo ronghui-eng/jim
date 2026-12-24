@@ -187,7 +187,7 @@ $('clearRecent').onclick=()=>{recentViewed=[];localStorage.removeItem('jim-recen
 $('randomProject').onclick=()=>{const cards=[...document.querySelectorAll('#projects .project')];if(!cards.length){$('status').textContent='当前没有可供随机发现的项目，请先加载项目。';return;}const card=cards[Math.floor(Math.random()*cards.length)];card.classList.add('random-highlight');card.scrollIntoView({behavior:'smooth',block:'center'});const details=card.querySelector('.details');if(details&&details.textContent==='查看详情')details.click();$('status').textContent='已为你随机挑选：'+(card.querySelector('h3')?.textContent||'一个项目');setTimeout(()=>card.classList.remove('random-highlight'),2600);};
 $('resetFilters').onclick=()=>{
   $('search').value='';$('languageFilter').value='all';$('licenseFilter').value='all';$('minStars').value='0';$('minForks').value='0';$('updatedWithin').value='0';$('sort').value='stars';
-  language='all';license='all';topicFilter='all';tab='all';category='all';
+  language='all';license='all';topicFilter='all';tab='all';category='all';$('clearRecent').hidden=true;
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab==='all'));
   document.querySelectorAll('[data-category]').forEach(b=>b.classList.toggle('active',b.dataset.category==='all'));
   render();$('status').textContent='已清空所有筛选条件。';
