@@ -30,7 +30,7 @@ app.get('/api/projects', async (req,res) => {
     const r = await fetch(`https://api.github.com/search/repositories?q=${q}&sort=${feed === 'latest' ? 'created' : 'stars'}&order=desc&per_page=30&page=${page}`, {headers});
     if (!r.ok) throw new Error(`GitHub API ${r.status}`);
     const data = await r.json();
-    res.json((data.items || []).map(x => ({name:x.full_name, description:x.description || '暂无项目介绍', url:x.html_url, stars:x.stargazers_count, forks:x.forks_count || 0, license:x.license ? (x.license.spdx_id || x.license.name) : '未注明', language:x.language || '未注明', updated:x.updated_at, created:x.created_at, topics:x.topics || []})));
+    res.json((data.items || []).map(x => ({name:x.full_name, description:x.description || '暂无项目介绍', url:x.html_url, stars:x.stargazers_count, forks:x.forks_count || 0, openIssues:x.open_issues_count || 0, license:x.license ? (x.license.spdx_id || x.license.name) : '未注明', language:x.language || '未注明', updated:x.updated_at, created:x.created_at, topics:x.topics || []})));
   } catch(e) { res.status(502).json({error:'暂时无法读取 GitHub 项目：'+e.message}); }
 });
 app.get('/api/repo', async (req,res) => {
