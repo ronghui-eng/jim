@@ -41,11 +41,11 @@ app.get('/api/repo', async (req,res) => {
     if (GITHUB_TOKEN) headers.Authorization = 'Bearer ' + GITHUB_TOKEN;
     const base = 'https://api.github.com/repos/' + name;
     const repoResponse = await fetch(base, {headers});
-    if (!repoResponse.ok) throw new Error('GitHub API ' + repoResponse.status);
+    if (!repoResponse.ok) { const body = await repoResponse.json().catch(()=>({})); const remaining = repoResponse.headers.get('x-ratelimit-remaining'); const reset = repoResponse.headers.get('x-ratelimit-reset'); const message = body && body.message ? body.message : '请求被拒绝'; if (repoResponse.status === 403 && remaining === '0') throw new Error('GitHub 公共 API 请求次数已用完（每小时限额）。请在 Render 添加免费的 GITHUB_TOKEN，或等待限额重置。'); throw new Error('GitHub API ' + repoResponse.status + '：' + message + (remaining !== null ? '；剩余请求次数：' + remaining : '') + (reset ? '；重置时间：' + new Date(Number(reset)*1000).toLocaleString('zh-CN') : '')); }
     const info = await repoResponse.json();
     let readme = '该项目暂未提供 README。';
     const readmeResponse = await fetch(base + '/readme', {headers});
-    if (readmeResponse.ok) { const file = await readmeResponse.json(); if (file.content && file.encoding === 'base64') readme = Buffer.from(file.content, 'base64').toString('utf8').slice(0, 7000); }
+    if (readmeResponse.ok) { const file = await readmeResponse.json(); if (file.content && file.encoding === 'base64') readme = Buffer.from(file.content, 'base64').toString('utf8').slice(0, 7000); } else if (readmeResponse.status === 403) { const remaining = readmeResponse.headers.get('x-ratelimit-remaining'); if (remaining === '0') readme = 'GitHub API 请求次数已达每小时上限。项目基本资料已读取，但 README 暂时无法加载。'; }
     res.json({name:info.full_name,html_url:info.html_url,homepage:info.homepage || '',stars:info.stargazers_count,forks:info.forks_count,open_issues:info.open_issues_count,language:info.language || '未注明',license:info.license ? info.license.name : '未注明',created:info.created_at,updated:info.updated_at,description:info.description || '暂无项目介绍',readme});
   } catch(e) { res.status(502).json({error:'读取项目详情失败：'+e.message}); }
 });
