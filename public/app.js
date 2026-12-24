@@ -1,9 +1,9 @@
-let password='', items=[], tab='all', category='all', feed='popular', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
+let password=sessionStorage.getItem('jim-site-session')||'', items=[], tab='all', category='all', feed='popular', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
 const translations = new Map();
 const translationCacheVersion = 'v3';
 const $=id=>document.getElementById(id);
 const dateText=value=>value?new Date(value).toLocaleDateString('zh-CN'):'未知';
-$('loginBtn').onclick=async()=>{const p=$('password').value; $('loginMsg').textContent='正在验证…'; try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});const d=await r.json();if(!r.ok)throw Error(d.error);password=d.token;$('login').hidden=true;$('app').hidden=false;load();}catch(e){$('loginMsg').textContent=e.message;}};
+$('loginBtn').onclick=async()=>{const p=$('password').value; $('loginMsg').textContent='正在验证…'; try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});const d=await r.json();if(!r.ok)throw Error(d.error);password=d.token;sessionStorage.setItem('jim-site-session',password);$('login').hidden=true;$('app').hidden=false;load();}catch(e){$('loginMsg').textContent=e.message;}};
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
 async function load(nextFeed=feed){
   feed=nextFeed;
@@ -189,3 +189,4 @@ function renderMarkdown(source){
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 $('search').oninput=render;$('sort').onchange=render;$('refresh').onclick=()=>load();document.querySelectorAll('[data-feed]').forEach(b=>b.onclick=()=>load(b.dataset.feed));document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));render();});document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;document.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});
+if(password){$('login').hidden=true;$('app').hidden=false;load();}
