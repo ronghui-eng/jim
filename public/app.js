@@ -1,4 +1,4 @@
-let password=sessionStorage.getItem('jim-site-session')||'', items=[], tab='all', category='all', feed='popular', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
+let password=sessionStorage.getItem('jim-site-session')||'', items=[], tab='all', category='all', feed='popular', page=1, hasMore=false, isLoadingMore=false, language='all', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
 const translations = new Map();
 const translationCacheVersion = 'v4';
 const $=id=>document.getElementById(id);
@@ -6,22 +6,30 @@ const dateText=value=>value?new Date(value).toLocaleDateString('zh-CN'):'未知'
 $('loginBtn').onclick=async()=>{const p=$('password').value; $('loginMsg').textContent='正在验证…'; try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});const d=await r.json();if(!r.ok)throw Error(d.error);password=d.token;sessionStorage.setItem('jim-site-session',password);$('login').hidden=true;$('app').hidden=false;load();}catch(e){$('loginMsg').textContent=e.message;}};
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
 async function load(nextFeed=feed){
-  feed=nextFeed;
+  feed=nextFeed;page=1;hasMore=false;isLoadingMore=false;language='all';$('languageFilter').value='all';
   document.querySelectorAll('[data-feed]').forEach(b=>b.classList.toggle('active',b.dataset.feed===feed));
-  $('status').textContent=feed==='latest'?'正在查找最近7天新创建的 GitHub 项目…':'正在从 GitHub 获取热门项目…';
-  try{
-    const r=await fetch('/api/projects?feed='+feed,{headers:{'x-site-password':password}});
-    const d=await r.json();
-    if(!r.ok)throw Error(d.error);
-    items=d;translations.clear();
-    $('status').textContent='已加载 '+items.length+' 个项目，正在使用免费翻译服务翻译中文介绍…';
-    render();translateDescriptions();
+  $('status').textContent=feed==='latest'?'正在查找最近7天新创建的 GitHub 项目…':'正在从 GitHub 获取热门项目…';$('loadMore').hidden=true;
+  try{const r=await fetch('/api/projects?feed='+feed+'&page=1',{headers:{'x-site-password':password}});const d=await r.json();if(!r.ok)throw Error(d.error);
+    items=d;hasMore=d.length===30;translations.clear();updateLanguageOptions();$('status').textContent='已加载 '+items.length+' 个项目，正在翻译中文介绍…';render();translateDescriptions(items);
   }catch(e){$('status').textContent=e.message;}
 }
-async function translateDescriptions(){
+async function loadMoreProjects(){
+  if(isLoadingMore||!hasMore)return;isLoadingMore=true;$('loadMore').disabled=true;$('loadMore').textContent='正在加载…';
+  try{const nextPage=page+1;const r=await fetch('/api/projects?feed='+feed+'&page='+nextPage,{headers:{'x-site-password':password}});const d=await r.json();if(!r.ok)throw Error(d.error);
+    const known=new Set(items.map(x=>x.url)),fresh=d.filter(x=>!known.has(x.url));items.push(...fresh);page=nextPage;hasMore=d.length===30&&page<10;updateLanguageOptions();render();
+    $('status').textContent='已加载 '+items.length+' 个项目'+(hasMore?'，还可以继续加载':'，已显示当前结果');translateDescriptions(fresh);
+  }catch(e){$('status').textContent='加载更多失败：'+e.message;}
+  finally{isLoadingMore=false;$('loadMore').disabled=false;$('loadMore').textContent='加载更多项目';$('loadMore').hidden=!hasMore;}
+}
+function updateLanguageOptions(){
+  const select=$('languageFilter'),previous=language,langs=[...new Set(items.map(x=>x.language).filter(x=>x&&x!=='未注明'))].sort((a,b)=>a.localeCompare(b));
+  select.innerHTML='<option value="all">全部编程语言</option>'+langs.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+  language=langs.includes(previous)?previous:'all';select.value=language;$('loadMore').hidden=!hasMore;
+}
+async function translateDescriptions(targetItems=items){
   let finished=0, failed=0;
   const failureReasons=new Set();
-  for(const item of items){
+  for(const item of targetItems){
     if(!item.description||item.description==='暂无项目介绍'){finished++;continue;}
     const key='github-radar-translation:v4:'+item.url;
     const cached=localStorage.getItem(key);
@@ -36,10 +44,10 @@ async function translateDescriptions(){
       failureReasons.add(e.message||'Google Apps Script 翻译失败');
     }
     finished++;
-    $('status').textContent='中文翻译进度：'+finished+'/'+items.length+(failed?'（失败 '+failed+' 条）':'');
-    if(finished<items.length) await new Promise(resolve=>setTimeout(resolve,900));
+    $('status').textContent='中文翻译进度：'+finished+'/'+targetItems.length+(failed?'（失败 '+failed+' 条）':'');
+    if(finished<targetItems.length) await new Promise(resolve=>setTimeout(resolve,900));
   }
-  $('status').textContent='翻译完成：'+(items.length-failed)+' 条成功'+(failed?'，'+failed+' 条失败':'')+'。'+(failureReasons.size?'失败原因：'+[...failureReasons].join('；'):'全部使用你的 Google Apps Script 免费翻译服务')+'。';
+  $('status').textContent='翻译完成：'+(targetItems.length-failed)+' 条成功'+(failed?'，'+failed+' 条失败':'')+'。'+(failureReasons.size?'失败原因：'+[...failureReasons].join('；'):'全部使用你的 Google Apps Script 免费翻译服务')+'。';
 }
 function updateDescriptionTranslation(item, translated){
   const saveButton=[...document.querySelectorAll('.save')].find(button=>button.dataset.url===item.url);
@@ -73,9 +81,9 @@ function projectCategory(x){
 }
 function render(){
   const q=$('search').value.toLowerCase();
-  $('summary').textContent='当前列表 '+items.length+' 个项目 · 已收藏 '+saved.size+' 个';
+  $('summary').textContent='当前列表 '+items.length+' 个项目 · 已收藏 '+saved.size+' 个';$('loadMore').hidden=!hasMore;
   const sortBy=$('sort').value;
-  const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&[x.name,x.description,x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q)).sort((a,b)=>sortBy==='updated'?new Date(b.updated||0)-new Date(a.updated||0):sortBy==='created'?new Date(b.created||0)-new Date(a.created||0):sortBy==='name'?a.name.localeCompare(b.name):Number(b.stars||0)-Number(a.stars||0));
+  const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&(language==='all'||x.language===language)&&[x.name,x.description,translations.get(x.url)||'',x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q)).sort((a,b)=>sortBy==='updated'?new Date(b.updated||0)-new Date(a.updated||0):sortBy==='created'?new Date(b.created||0)-new Date(a.created||0):sortBy==='name'?a.name.localeCompare(b.name):Number(b.stars||0)-Number(a.stars||0));
   $('projects').innerHTML=list.map(x=>{
     const zh=translations.get(x.url);
     const topics=(x.topics||[]).slice(0,5).map(t=>'<span class="topic">'+esc(t)+'</span>').join('');
@@ -160,5 +168,5 @@ function buildReadmeToc(root,toc){
   toc.hidden=false;toc.innerHTML='<strong>本页目录</strong><ol>'+headings.map(h=>'<li class="toc-level-'+h.tagName.toLowerCase()+'"><a href="#'+h.id+'">'+esc(h.textContent)+'</a></li>').join('')+'</ol>';
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-$('search').oninput=render;$('sort').onchange=render;$('refresh').onclick=()=>load();document.querySelectorAll('[data-feed]').forEach(b=>b.onclick=()=>load(b.dataset.feed));document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));render();});document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;document.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});
+$('search').oninput=render;$('sort').onchange=render;$('languageFilter').onchange=()=>{language=$('languageFilter').value;render();};$('loadMore').onclick=loadMoreProjects;$('refresh').onclick=()=>load();document.querySelectorAll('[data-feed]').forEach(b=>b.onclick=()=>load(b.dataset.feed));document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));render();});document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;document.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});
 if(password){$('login').hidden=true;$('app').hidden=false;load();}
