@@ -23,21 +23,47 @@ app.get('/api/projects', async (req,res) => {
     res.json((data.items || []).map(x => ({name:x.full_name, description:x.description || '暂无项目介绍', url:x.html_url, stars:x.stargazers_count, language:x.language || '未注明', updated:x.updated_at, topics:x.topics || []})));
   } catch(e) { res.status(502).json({error:'暂时无法读取 GitHub 项目：'+e.message}); }
 });
+const translationCache = new Map();
+async function timedFetch(url, options = {}, timeoutMs = 12000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try { return await fetch(url, {...options, signal:controller.signal}); }
+  finally { clearTimeout(timer); }
+}
+async function translateWithMyMemory(text) {
+  const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=en|zh-CN';
+  const response = await timedFetch(url, {headers:{'User-Agent':'jim-github-radar/1.0'}});
+  if (!response.ok) throw new Error('MyMemory HTTP ' + response.status);
+  const data = await response.json();
+  const translated = data && data.responseData && data.responseData.translatedText;
+  if (Number(data.responseStatus) !== 200 || !translated || translated.toLowerCase() === text.toLowerCase()) throw new Error('MyMemory did not return a translation');
+  return translated.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+}
+async function translateWithGoogle(text) {
+  const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q=' + encodeURIComponent(text);
+  const response = await timedFetch(url, {headers:{'User-Agent':'Mozilla/5.0'}});
+  if (!response.ok) throw new Error('Google HTTP ' + response.status);
+  const data = await response.json();
+  const translated = Array.isArray(data[0]) ? data[0].map(part => part && part[0] || '').join('') : '';
+  if (!translated || translated.toLowerCase() === text.toLowerCase()) throw new Error('Google returned no translation');
+  return translated;
+}
 app.get('/api/translate', async (req,res) => {
   const text = String(req.query.text || '').trim().slice(0,500);
   if (!text) return res.json({translation:''});
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 9000);
-  try {
-    const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q=' + encodeURIComponent(text);
-    const response = await fetch(url, {signal:controller.signal, headers:{'User-Agent':'Mozilla/5.0'}});
-    if (!response.ok) throw new Error('Translation service unavailable');
-    const data = await response.json();
-    const translation = Array.isArray(data[0]) ? data[0].map(part => part && part[0] || '').join('') : '';
-    if (!translation) throw new Error('No translation returned');
-    res.json({translation});
-  } catch(e) { res.status(502).json({error:'翻译服务暂时繁忙，请稍后刷新'}); }
-  finally { clearTimeout(timer); }
+  const cacheKey = text.toLowerCase();
+  if (translationCache.has(cacheKey)) return res.json({translation:translationCache.get(cacheKey),cached:true});
+  const errors = [];
+  for (const provider of [translateWithMyMemory, translateWithGoogle]) {
+    try {
+      const translation = await provider(text);
+      translationCache.set(cacheKey, translation);
+      if (translationCache.size > 1000) translationCache.delete(translationCache.keys().next().value);
+      return res.json({translation});
+    } catch (e) { errors.push(e.message); }
+  }
+  console.error('All translation providers failed:', errors.join('; '));
+  res.status(502).json({error:'当前免费翻译服务暂时不可用，请稍后点击重试。'});
 });
 app.get('*', (req,res) => res.sendFile(path.join(__dirname,'public','index.html')));
 app.listen(PORT, () => console.log(`GitHub Radar listening on ${PORT}`));
