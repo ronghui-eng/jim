@@ -65,6 +65,44 @@ async function translateDescriptions(){
   }
   $('status').textContent='翻译完成：'+(items.length-failed)+' 条成功'+(failed?'，'+failed+' 条失败':'')+'。'+(failureReasons.size?'失败原因：'+[...failureReasons].join('；'):'所有可翻译项目均已完成')+'。点击刷新可重试。';
 }
+async function translateTextFree(text){
+  const params=new URLSearchParams({q:text,langpair:'en|zh-CN'});
+  try{
+    const mm=await fetch('https://api.mymemory.translated.net/get?'+params.toString(),{headers:{'Accept':'application/json'}});
+    if(!mm.ok)throw new Error('MyMemory HTTP '+mm.status);
+    const md=await mm.json(),translated=md&&md.responseData&&md.responseData.translatedText;
+    if(md.responseStatus===200&&translated&&translated.toLowerCase()!==text.toLowerCase())return translated;
+    throw new Error(md&&md.responseDetails?String(md.responseDetails):'MyMemory 未返回有效译文');
+  }catch(firstError){
+    const gp=new URLSearchParams({client:'gtx',sl:'en',tl:'zh-CN',dt:'t',q:text});
+    const gr=await fetch('https://translate.googleapis.com/translate_a/single?'+gp.toString());
+    if(!gr.ok)throw new Error('MyMemory：'+firstError.message+'；Google HTTP '+gr.status);
+    const gd=await gr.json(),fallback=Array.isArray(gd)&&Array.isArray(gd[0])?gd[0].map(part=>part&&part[0]||'').join('').trim():'';
+    if(!fallback||fallback.toLowerCase()===text.toLowerCase())throw new Error('免费翻译服务未返回有效译文');
+    return fallback;
+  }
+}
+async function translateReadme(source){
+  const lines=String(source).split('\n'),chunks=[],output=[];
+  let buffer='',inCode=false;
+  const flush=()=>{if(buffer){chunks.push({type:'text',value:buffer});buffer='';}};
+  for(const line of lines){
+    if(line.trim().startsWith('```')||line.trim().startsWith('~~~')){
+      flush();inCode=!inCode;chunks.push({type:'raw',value:line});continue;
+    }
+    if(inCode){chunks.push({type:'raw',value:line});continue;}
+    if(!line.trim()){flush();chunks.push({type:'raw',value:line});continue;}
+    if((buffer+'\n'+line).length>400)flush();
+    buffer+=(buffer?'\n':'')+line;
+  }
+  flush();
+  for(let i=0;i<chunks.length;i++){
+    const part=chunks[i];
+    if(part.type==='raw')output.push(part.value);
+    else{output.push(await translateTextFree(part.value));if(i<chunks.length-1)await new Promise(resolve=>setTimeout(resolve,1200));}
+  }
+  return output.join('\n');
+}
 function projectCategory(x){
   const text=[x.name,x.description,x.language,...(x.topics||[])].join(' ').toLowerCase();
   if(/artificial-intelligence|machine-learning|deep-learning|llm|generative-ai|chatgpt|模型|人工智能|\bai\b|pytorch|tensorflow/.test(text))return 'ai';
@@ -77,7 +115,8 @@ function projectCategory(x){
 function render(){
   const q=$('search').value.toLowerCase();
   $('summary').textContent='当前列表 '+items.length+' 个项目 · 已收藏 '+saved.size+' 个';
-  const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&[x.name,x.description,x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q));
+  const sortBy=$('sort').value;
+  const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&[x.name,x.description,x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q)).sort((a,b)=>sortBy==='updated'?new Date(b.updated||0)-new Date(a.updated||0):sortBy==='created'?new Date(b.created||0)-new Date(a.created||0):sortBy==='name'?a.name.localeCompare(b.name):Number(b.stars||0)-Number(a.stars||0));
   $('projects').innerHTML=list.map(x=>{
     const zh=translations.get(x.url);
     const topics=(x.topics||[]).slice(0,5).map(t=>'<span class="topic">'+esc(t)+'</span>').join('');
@@ -91,7 +130,17 @@ function render(){
     try{
       const r=await fetch('/api/repo?name='+encodeURIComponent(b.dataset.name),{headers:{'x-site-password':password}});
       const d=await r.json();if(!r.ok)throw Error(d.error);
-      panel.innerHTML='<div class="detail-meta">★ '+Number(d.stars).toLocaleString()+' · Fork '+Number(d.forks).toLocaleString()+' · Issue '+Number(d.open_issues).toLocaleString()+'<br>语言：'+esc(d.language)+' · 许可：'+esc(d.license)+'<br>创建：'+dateText(d.created)+' · 最近更新：'+dateText(d.updated)+(d.homepage?'<br>官网：<a href="'+esc(d.homepage)+'" target="_blank" rel="noopener">'+esc(d.homepage)+'</a>':'')+'</div><p>'+esc(d.description)+'</p><h4>README 项目说明（原文）</h4><pre>'+esc(d.readme)+'</pre><a href="'+esc(d.html_url)+'" target="_blank" rel="noopener">在 GitHub 打开完整仓库 ↗</a>';
+      panel.innerHTML='<div class="detail-meta">★ '+Number(d.stars).toLocaleString()+' · Fork '+Number(d.forks).toLocaleString()+' · Issue '+Number(d.open_issues).toLocaleString()+'<br>语言：'+esc(d.language)+' · 许可：'+esc(d.license)+'<br>创建：'+dateText(d.created)+' · 最近更新：'+dateText(d.updated)+(d.homepage?'<br>官网：<a href="'+esc(d.homepage)+'" target="_blank" rel="noopener">'+esc(d.homepage)+'</a>':'')+'</div><p>'+esc(d.description)+'</p><h4>README 项目说明</h4><div class="readme-tools"><button class="readme-translate">翻译 README 为中文</button><span class="readme-status muted">点击后开始免费翻译</span></div><h5>英文原文</h5><pre class="readme-original">'+esc(d.readme)+'</pre><div class="readme-chinese" hidden><h5>中文翻译</h5><pre class="readme-result"></pre></div><a href="'+esc(d.html_url)+'" target="_blank" rel="noopener">在 GitHub 打开完整仓库 ↗</a>';
+      panel.querySelector('.readme-translate').onclick=async()=>{
+        const btn=panel.querySelector('.readme-translate'),status=panel.querySelector('.readme-status'),area=panel.querySelector('.readme-chinese'),output=panel.querySelector('.readme-result');
+        const cacheKey='github-radar-readme:v1:'+b.dataset.name;
+        const cached=localStorage.getItem(cacheKey);
+        if(cached){output.textContent=cached;area.hidden=false;status.textContent='已使用本地缓存译文';return;}
+        btn.disabled=true;status.textContent='正在逐段翻译 README，请稍候…';
+        try{const translated=await translateReadme(d.readme||'');output.textContent=translated;area.hidden=false;localStorage.setItem(cacheKey,translated);status.textContent='README 中文翻译完成';}
+        catch(err){status.textContent='翻译暂时失败：'+err.message;}
+        finally{btn.disabled=false;}
+      };
       panel.dataset.loaded='1';
     }catch(e){panel.textContent=e.message;}
   });
