@@ -2,6 +2,7 @@ let password='', items=[], tab='all', category='all', feed='popular', saved=new 
 const translations = new Map();
 const translationCacheVersion = 'v3';
 const $=id=>document.getElementById(id);
+const dateText=value=>value?new Date(value).toLocaleDateString('zh-CN'):'未知';
 $('loginBtn').onclick=async()=>{const p=$('password').value; $('loginMsg').textContent='正在验证…'; try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});const d=await r.json();if(!r.ok)throw Error(d.error);password=d.token;$('login').hidden=true;$('app').hidden=false;load();}catch(e){$('loginMsg').textContent=e.message;}};
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
 async function load(nextFeed=feed){
@@ -75,12 +76,25 @@ function projectCategory(x){
 }
 function render(){
   const q=$('search').value.toLowerCase();
+  $('summary').textContent='当前列表 '+items.length+' 个项目 · 已收藏 '+saved.size+' 个';
   const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&[x.name,x.description,x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q));
   $('projects').innerHTML=list.map(x=>{
     const zh=translations.get(x.url);
     const topics=(x.topics||[]).slice(0,5).map(t=>'<span class="topic">'+esc(t)+'</span>').join('');
-    return `<article class="project"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${x.stars.toLocaleString()}</span><span>${esc(x.language)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button></article>`;
+    return `<article class="project"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${x.stars.toLocaleString()}</span><span>${esc(x.language)}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<div class="card-actions"><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}">查看详情</button></div><div class="detail" hidden></div></article>`;
   }).join('')||'<p class="muted">没有找到项目</p>';
+  document.querySelectorAll('.details').forEach(b=>b.onclick=async()=>{
+    const panel=b.parentElement.nextElementSibling;
+    if(!panel.hidden){panel.hidden=true;b.textContent='查看详情';return;}
+    panel.hidden=false;b.textContent='收起详情';if(panel.dataset.loaded==='1')return;
+    panel.textContent='正在读取 GitHub 项目详情和 README…';
+    try{
+      const r=await fetch('/api/repo?name='+encodeURIComponent(b.dataset.name),{headers:{'x-site-password':password}});
+      const d=await r.json();if(!r.ok)throw Error(d.error);
+      panel.innerHTML='<div class="detail-meta">★ '+Number(d.stars).toLocaleString()+' · Fork '+Number(d.forks).toLocaleString()+' · Issue '+Number(d.open_issues).toLocaleString()+'<br>语言：'+esc(d.language)+' · 许可：'+esc(d.license)+'<br>创建：'+dateText(d.created)+' · 最近更新：'+dateText(d.updated)+(d.homepage?'<br>官网：<a href="'+esc(d.homepage)+'" target="_blank" rel="noopener">'+esc(d.homepage)+'</a>':'')+'</div><p>'+esc(d.description)+'</p><h4>README 项目说明（原文）</h4><pre>'+esc(d.readme)+'</pre><a href="'+esc(d.html_url)+'" target="_blank" rel="noopener">在 GitHub 打开完整仓库 ↗</a>';
+      panel.dataset.loaded='1';
+    }catch(e){panel.textContent=e.message;}
+  });
   document.querySelectorAll('.save').forEach(b=>b.onclick=()=>{saved.has(b.dataset.url)?saved.delete(b.dataset.url):saved.add(b.dataset.url);localStorage.setItem('github-radar-saved',JSON.stringify([...saved]));render();});
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
