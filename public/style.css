@@ -93,3 +93,6 @@
 
 /* Bulk project management */
 .bulk-select{display:inline-flex;align-items:center;gap:5px;margin-bottom:10px;color:#64748b;font-size:12px;cursor:pointer}.bulk-select input{flex:initial;width:16px;height:16px;margin:0}.project.bulk-selected{border-color:#2563eb;box-shadow:0 0 0 2px #bfdbfe}.bulk-bar{position:sticky;top:8px;z-index:15;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0;padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px}.bulk-bar button{padding:8px 11px;font-size:12px;background:#dbeafe;color:#1e40af}.bulk-bar button:hover{background:#bfdbfe}.bulk-bar select{padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155}.bulk-bar strong{font-size:13px;color:#1e3a8a}@media(max-width:520px){.bulk-bar{top:4px}.bulk-bar button,.bulk-bar select{flex:1}}
+
+/* Personal project collections */
+.project-collection{padding:8px 10px;background:#eff6ff;border-left:3px solid #3b82f6;border-radius:6px;color:#1e40af!important;font-size:13px;min-height:0!important}.manage-collection{margin-top:14px;background:#dbeafe;color:#1e40af}.manage-collection:hover{background:#bfdbfe}#collectionFilter{min-width:150px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:14px}@media(max-width:520px){#collectionFilter{width:100%}}
