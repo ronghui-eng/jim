@@ -7,7 +7,7 @@ const dateText=value=>value?new Date(value).toLocaleDateString('zh-CN'):'未知'
 $('loginBtn').onclick=async()=>{const p=$('password').value; $('loginMsg').textContent='正在验证…'; try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});const d=await r.json();if(!r.ok)throw Error(d.error);password=d.token;sessionStorage.setItem('jim-site-session',password);$('login').hidden=true;$('app').hidden=false;load();}catch(e){$('loginMsg').textContent=e.message;}};
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
 async function load(nextFeed=feed){
-  feed=nextFeed;page=1;hasMore=false;isLoadingMore=false;language='all';license='all';topicFilter='all';$('languageFilter').value='all';$('licenseFilter').value='all';
+  feed=nextFeed;page=1;hasMore=false;isLoadingMore=false;language='all';license='all';topicFilter='all';compareSelection=[];updateCompareBar();$('languageFilter').value='all';$('licenseFilter').value='all';
   document.querySelectorAll('[data-feed]').forEach(b=>b.classList.toggle('active',b.dataset.feed===feed));
   $('status').textContent=feed==='latest'?'正在查找最近7天新创建的 GitHub 项目…':'正在从 GitHub 获取热门项目…';$('loadMore').hidden=true;
   try{const r=await fetch('/api/projects?feed='+feed+'&page=1',{headers:{'x-site-password':password}});const d=await r.json();if(!r.ok)throw Error(d.error);
