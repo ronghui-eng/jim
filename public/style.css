@@ -64,3 +64,6 @@
 .tabs button{white-space:nowrap}.tabs{flex-wrap:wrap}
 
 #randomProject{background:#0f766e}#clearRecent{background:#fee2e2;color:#991b1b}.project.random-highlight{outline:3px solid #0f766e;box-shadow:0 0 0 5px #ccfbf1;transition:outline .2s}
+
+
+.note-project{margin-top:14px;background:#fef3c7;color:#92400e}.note-project:hover{background:#fde68a}.project-note{padding:9px 11px;background:#fffbeb;border-left:3px solid #f59e0b;border-radius:6px;color:#78350f!important;min-height:0!important;white-space:pre-wrap;overflow-wrap:anywhere}.project-note strong{color:#92400e}
