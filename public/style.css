@@ -87,3 +87,6 @@
 .project-status-row{display:flex;align-items:center;gap:8px;margin:10px 0;color:#475569;font-size:13px}.project-status-row select{min-width:120px;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#334155}.toolbar #statusFilter{min-width:140px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:14px}@media(max-width:520px){.toolbar #statusFilter{width:100%}}
 
 .pin-project{margin-top:14px;background:#e0e7ff;color:#3730a3}.pin-project:hover{background:#c7d2fe}
+
+/* Personal project tags */
+.personal-tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.personal-tag{background:#fef3c7;color:#92400e;border-radius:999px;padding:4px 9px;font-size:11px}.personal-tag:hover{background:#fde68a}.manage-tags{margin-top:14px;background:#fef3c7;color:#92400e}.manage-tags:hover{background:#fde68a}#tagFilter{min-width:150px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:14px}@media(max-width:520px){#tagFilter{width:100%}}
