@@ -63,7 +63,7 @@ app.get('/api/translate', async (req,res) => {
     } catch (e) { errors.push(e.message); }
   }
   console.error('All translation providers failed:', errors.join('; '));
-  res.status(502).json({error:'当前免费翻译服务暂时不可用，请稍后点击重试。'});
+  res.status(502).json({error:'翻译服务请求失败', details:errors});
 });
 app.get('*', (req,res) => res.sendFile(path.join(__dirname,'public','index.html')));
 app.listen(PORT, () => console.log(`GitHub Radar listening on ${PORT}`));
