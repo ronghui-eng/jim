@@ -66,21 +66,36 @@ async function translateDescriptions(){
   $('status').textContent='翻译完成：'+(items.length-failed)+' 条成功'+(failed?'，'+failed+' 条失败':'')+'。'+(failureReasons.size?'失败原因：'+[...failureReasons].join('；'):'所有可翻译项目均已完成')+'。点击刷新可重试。';
 }
 async function translateTextFree(text){
-  const params=new URLSearchParams({q:text,langpair:'en|zh-CN'});
+  const clean=value=>String(value||'').replace(/\\s+/g,' ').trim();
+  const valid=value=>{const v=clean(value);return v&&v.toLowerCase()!==clean(text).toLowerCase()&&!/^\\[?\\s*(error|blocked|captcha)/i.test(v)?v:'';};
+  const parseGoogle=data=>{
+    if(!Array.isArray(data))return '';
+    const parts=Array.isArray(data[0])?data[0]:[];
+    return parts.map(part=>Array.isArray(part)?part[0]||'':'').join('').trim();
+  };
+  const errors=[];
   try{
-    const mm=await fetch('https://api.mymemory.translated.net/get?'+params.toString(),{headers:{'Accept':'application/json'}});
-    if(!mm.ok)throw new Error('MyMemory HTTP '+mm.status);
-    const md=await mm.json(),translated=md&&md.responseData&&md.responseData.translatedText;
-    if(md.responseStatus===200&&translated&&translated.toLowerCase()!==text.toLowerCase())return translated;
-    throw new Error(md&&md.responseDetails?String(md.responseDetails):'MyMemory 未返回有效译文');
-  }catch(firstError){
-    const gp=new URLSearchParams({client:'gtx',sl:'en',tl:'zh-CN',dt:'t',q:text});
-    const gr=await fetch('https://translate.googleapis.com/translate_a/single?'+gp.toString());
-    if(!gr.ok)throw new Error('MyMemory：'+firstError.message+'；Google HTTP '+gr.status);
-    const gd=await gr.json(),fallback=Array.isArray(gd)&&Array.isArray(gd[0])?gd[0].map(part=>part&&part[0]||'').join('').trim():'';
-    if(!fallback||fallback.toLowerCase()===text.toLowerCase())throw new Error('免费翻译服务未返回有效译文');
-    return fallback;
+    const params=new URLSearchParams({q:text,langpair:'en|zh-CN'});
+    const response=await fetch('https://api.mymemory.translated.net/get?'+params.toString(),{headers:{'Accept':'application/json'}});
+    if(!response.ok)throw new Error('MyMemory HTTP '+response.status);
+    const data=await response.json(),translated=valid(data&&data.responseData&&data.responseData.translatedText);
+    if(data.responseStatus===200&&translated)return translated;
+    throw new Error(data&&data.responseDetails?String(data.responseDetails):'MyMemory 无有效译文');
+  }catch(error){errors.push(error.message||'MyMemory 不可用');}
+  for(const host of ['https://translate.googleapis.com','https://translate.google.com']){
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        const params=new URLSearchParams({client:'gtx',sl:'en',tl:'zh-CN',dt:'t',q:text});
+        const response=await fetch(host+'/translate_a/single?'+params.toString(),{headers:{'Accept':'application/json,text/plain,*/*'}});
+        if(!response.ok)throw new Error('Google HTTP '+response.status);
+        const data=await response.json(),translated=valid(parseGoogle(data));
+        if(translated)return translated;
+        throw new Error('Google 返回内容为空或无效');
+      }catch(error){errors.push(error.message||'Google 翻译不可用');}
+      if(attempt===0)await new Promise(resolve=>setTimeout(resolve,700));
+    }
   }
+  throw new Error('免费翻译接口暂时不可用（'+errors.join('；')+'）');
 }
 async function translateReadme(source){
   const lines=String(source||'').replace(/\r/g,'').split('\n'),out=[];let inCode=false,buffer=[],translatedChunks=0;
@@ -127,7 +142,7 @@ function render(){
       });
       panel.querySelector('.readme-translate').onclick=async()=>{
         const btn=panel.querySelector('.readme-translate'),status=panel.querySelector('.readme-status'),area=panel.querySelector('.readme-chinese'),output=panel.querySelector('.readme-result');
-        const cacheKey='github-radar-readme:v2:'+b.dataset.name;
+        const cacheKey='github-radar-readme:v3:'+b.dataset.name;
         const cached=localStorage.getItem(cacheKey);
         if(cached){output.innerHTML=renderMarkdown(cached);area.hidden=false;bindReadmeTools(area);status.textContent='已使用本地缓存译文';panel.querySelector('[data-readme-view="chinese"]').click();buildReadmeToc(output,panel.querySelector('.readme-toc'));return;}
         btn.disabled=true;status.textContent='正在逐段翻译 README，请稍候…';
