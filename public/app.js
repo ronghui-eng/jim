@@ -149,9 +149,10 @@ function render(){
   document.querySelectorAll('.note-project').forEach(b=>b.onclick=()=>{const current=projectNotes[b.dataset.url]||'';const value=window.prompt('给 '+b.dataset.name+' 写备注（留空并确定可删除备注）：',current);if(value===null)return;const note=value.trim();if(note)projectNotes[b.dataset.url]=note;else delete projectNotes[b.dataset.url];localStorage.setItem('jim-project-notes',JSON.stringify(projectNotes));render();$('status').textContent=note?'项目备注已保存。':'项目备注已清除。';});
   document.querySelectorAll('.save').forEach(b=>b.onclick=()=>{saved.has(b.dataset.url)?saved.delete(b.dataset.url):saved.add(b.dataset.url);localStorage.setItem('github-radar-saved',JSON.stringify([...saved]));render();});
   document.querySelectorAll('.copy-link').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.url);b.textContent='已复制';}catch{b.textContent='复制失败';}setTimeout(()=>b.textContent='复制链接',1500);});
+  updateBulkBar();
 }
 
-function updateBulkBar(){const bar=$('bulkBar');if(!bar)return;bar.hidden=bulkSelection.size===0;$('bulkCount').textContent='已选择 '+bulkSelection.size+' 个项目';}
+function updateBulkBar(){const bar=$('bulkBar');if(!bar)return;$('bulkCount').textContent='已选择 '+bulkSelection.size+' 个项目';}
 function bulkItems(){return [...bulkSelection].map(url=>items.find(x=>x.url===url)).filter(Boolean);}
 $('selectVisible').onclick=()=>{document.querySelectorAll('#projects .project').forEach(card=>bulkSelection.add(card.dataset.url));render();};
 $('clearBulk').onclick=()=>{bulkSelection.clear();render();};
