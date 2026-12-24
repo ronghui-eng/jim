@@ -86,13 +86,13 @@ function projectCategory(x){
 }
 function render(){
   const q=$('search').value.toLowerCase();
-  $('summary').textContent='当前列表 '+items.length+' 个项目 · 已收藏 '+saved.size+' 个';$('loadMore').hidden=!hasMore;
+  $('summary').textContent='已加载 '+items.length+' 个项目 · 当前符合条件 '+document.querySelectorAll('.project').length+' 个 · 已收藏 '+saved.size+' 个';$('loadMore').hidden=!hasMore;
   const sortBy=$('sort').value;
   const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&(language==='all'||x.language===language)&&(license==='all'||x.license===license)&&Number(x.stars||0)>=Number($('minStars').value||0)&&Number(x.forks||0)>=Number($('minForks').value||0)&&(!Number($('updatedWithin').value)||Date.now()-new Date(x.updated||0).getTime()<=Number($('updatedWithin').value)*86400000)&&[x.name,x.description,translations.get(x.url)||'',x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q)).sort((a,b)=>sortBy==='updated'?new Date(b.updated||0)-new Date(a.updated||0):sortBy==='created'?new Date(b.created||0)-new Date(a.created||0):sortBy==='name'?a.name.localeCompare(b.name):sortBy==='forks'?Number(b.forks||0)-Number(a.forks||0):Number(b.stars||0)-Number(a.stars||0));
   $('projects').innerHTML=list.map(x=>{
     const zh=translations.get(x.url);
     const topics=(x.topics||[]).slice(0,5).map(t=>'<span class="topic">'+esc(t)+'</span>').join('');
-    return `<article class="project"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p class="translated-description"><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="translated-description muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${Number(x.stars||0).toLocaleString()}</span><span>Fork ${Number(x.forks||0).toLocaleString()}</span><span>Issue ${Number(x.openIssues||0).toLocaleString()}</span><span>${esc(x.language)}</span><span>许可证 ${esc(x.license||'未注明')}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<div class="card-actions"><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}">查看详情</button><button class="copy-link" data-url="${esc(x.url)}">复制链接</button></div><div class="detail" hidden></div></article>`;
+    return `<article class="project" data-url="${esc(x.url)}"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p class="translated-description"><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="translated-description muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${Number(x.stars||0).toLocaleString()}</span><span>Fork ${Number(x.forks||0).toLocaleString()}</span><span>Issue ${Number(x.openIssues||0).toLocaleString()}</span><span>${esc(x.language)}</span><span>许可证 ${esc(x.license||'未注明')}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<div class="card-actions"><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}">查看详情</button><button class="copy-link" data-url="${esc(x.url)}">复制链接</button></div><div class="detail" hidden></div></article>`;
   }).join('')||'<p class="muted">没有找到项目</p>';
   document.querySelectorAll('.details').forEach(b=>b.onclick=async()=>{
     const panel=b.parentElement.nextElementSibling;
@@ -175,7 +175,26 @@ function buildReadmeToc(root,toc){
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 $('search').oninput=render;$('sort').onchange=render;$('minStars').onchange=render;$('minForks').onchange=render;$('updatedWithin').onchange=render;$('languageFilter').onchange=()=>{language=$('languageFilter').value;render();};$('licenseFilter').onchange=()=>{license=$('licenseFilter').value;render();};$('loadMore').onclick=loadMoreProjects;$('refresh').onclick=()=>load();document.querySelectorAll('[data-feed]').forEach(b=>b.onclick=()=>load(b.dataset.feed));document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));render();});document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;document.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});
-$('exportSaved').onclick=()=>{
+
+$('resetFilters').onclick=()=>{
+  $('search').value='';$('languageFilter').value='all';$('licenseFilter').value='all';$('minStars').value='0';$('minForks').value='0';$('updatedWithin').value='0';$('sort').value='stars';
+  language='all';license='all';tab='all';category='all';
+  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab==='all'));
+  document.querySelectorAll('[data-category]').forEach(b=>b.classList.toggle('active',b.dataset.category==='all'));
+  render();$('status').textContent='已清空所有筛选条件。';
+};
+$('exportVisible').onclick=()=>{
+  const visible=new Set([...document.querySelectorAll('.project')].map(card=>card.dataset.url));
+  const rows=items.filter(x=>visible.has(x.url));
+  if(!rows.length){$('status').textContent='当前没有可导出的项目。';return;}
+  const fields=['项目名称','英文介绍','中文介绍','Star','Fork','Issue','编程语言','许可证','创建时间','更新时间','GitHub链接'];
+  const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
+  const csv=[fields,...rows.map(x=>[x.name,x.description,translations.get(x.url)||'',x.stars,x.forks,x.openIssues,x.language,x.license,x.created,x.updated,x.url])].map(row=>row.map(quote).join(',')).join('\r\n');
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='jim-当前项目列表-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(url);
+  $('status').textContent='已导出 '+rows.length+' 个当前显示项目。';
+};
+\n$('exportSaved').onclick=()=>{
   const data={format:'jim-favorites',version:1,exportedAt:new Date().toISOString(),favorites:[...saved]};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='jim-收藏备份-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);
