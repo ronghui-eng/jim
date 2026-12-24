@@ -83,8 +83,8 @@ async function translateTextFree(text){
   }
 }
 async function translateReadme(source){
-  const lines=String(source||'').replace(/\r/g,'').split('\n'),out=[];let inCode=false,buffer=[];
-  const flush=async()=>{if(!buffer.length)return;const tokens=[],raw=buffer.join('\n');const safe=raw.replace(/(!?\[[^\]]*\]\([^)]*\)|\x60[^\x60]*\x60|https?:\/\/[^\s)]+|<[^>]+>)/g,m=>{const key='ZXQKEEP'+tokens.length+'QXZ';tokens.push(m);return key;});const translated=await translateTextFree(safe);out.push(translated.replace(/ZXQKEEP(\d+)QXZ/g,(_,n)=>tokens[Number(n)]||''));buffer=[];};
+  const lines=String(source||'').replace(/\r/g,'').split('\n'),out=[];let inCode=false,buffer=[],translatedChunks=0;
+  const flush=async()=>{if(!buffer.length)return;if(translatedChunks)await new Promise(resolve=>setTimeout(resolve,1000));const tokens=[],raw=buffer.join('\n');const safe=raw.replace(/(!?\[[^\]]*\]\([^)]*\)|\x60[^\x60]*\x60|https?:\/\/[^\s)]+|<[^>]+>)/g,m=>{const key='ZXQKEEP'+tokens.length+'QXZ';tokens.push(m);return key;});const translated=await translateTextFree(safe);out.push(translated.replace(/ZXQKEEP(\d+)QXZ/g,(_,n)=>tokens[Number(n)]||''));translatedChunks++;buffer=[];};
   for(const line of lines){if(/^\s*(\x60{3}|~~~)/.test(line)){await flush();inCode=!inCode;out.push(line);continue;}if(inCode||!line.trim()){await flush();out.push(line);continue;}buffer.push(line);if(buffer.join('\n').length>=350)await flush();}
   await flush();return out.join('\n');
 }
