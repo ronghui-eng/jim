@@ -22,14 +22,32 @@ app.get('/api/projects', async (req,res) => {
       const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       query = `stars:>5 created:>=${since}`;
     } else {
-      query = 'stars:>100 pushed:>2025-01-01';
+      const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      query = `stars:>100 pushed:>=${since}`;
     }
     const q = encodeURIComponent(query);
-    const r = await fetch(`https://api.github.com/search/repositories?q=${q}&sort=stars&order=desc&per_page=30`, {headers});
+    const r = await fetch(`https://api.github.com/search/repositories?q=${q}&sort=${feed === 'latest' ? 'created' : 'stars'}&order=desc&per_page=30`, {headers});
     if (!r.ok) throw new Error(`GitHub API ${r.status}`);
     const data = await r.json();
     res.json((data.items || []).map(x => ({name:x.full_name, description:x.description || '暂无项目介绍', url:x.html_url, stars:x.stargazers_count, language:x.language || '未注明', updated:x.updated_at, created:x.created_at, topics:x.topics || []})));
   } catch(e) { res.status(502).json({error:'暂时无法读取 GitHub 项目：'+e.message}); }
+});
+app.get('/api/repo', async (req,res) => {
+  if (SITE_PASSWORD && req.get('x-site-password') !== SITE_PASSWORD) return res.status(401).json({error:'请先登录'});
+  const name = String(req.query.name || '');
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(name)) return res.status(400).json({error:'项目名称格式不正确'});
+  try {
+    const headers = {'Accept':'application/vnd.github+json','User-Agent':'github-radar-cn'};
+    if (GITHUB_TOKEN) headers.Authorization = 'Bearer ' + GITHUB_TOKEN;
+    const base = 'https://api.github.com/repos/' + name;
+    const repoResponse = await fetch(base, {headers});
+    if (!repoResponse.ok) throw new Error('GitHub API ' + repoResponse.status);
+    const info = await repoResponse.json();
+    let readme = '该项目暂未提供 README。';
+    const readmeResponse = await fetch(base + '/readme', {headers});
+    if (readmeResponse.ok) { const file = await readmeResponse.json(); if (file.content && file.encoding === 'base64') readme = Buffer.from(file.content, 'base64').toString('utf8').slice(0, 7000); }
+    res.json({name:info.full_name,html_url:info.html_url,homepage:info.homepage || '',stars:info.stargazers_count,forks:info.forks_count,open_issues:info.open_issues_count,language:info.language || '未注明',license:info.license ? info.license.name : '未注明',created:info.created_at,updated:info.updated_at,description:info.description || '暂无项目介绍',readme});
+  } catch(e) { res.status(502).json({error:'读取项目详情失败：'+e.message}); }
 });
 const translationCache = new Map();
 async function timedFetch(url, options = {}, timeoutMs = 20000) {
