@@ -2,3 +2,5 @@
 .categories{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}.categories button{background:#e2e8f0;color:#334155;padding:8px 12px;font-size:13px}.categories button.active{background:#1d4ed8;color:white}.project .topics{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.project .topic{background:#f1f5f9;color:#475569;border-radius:999px;padding:3px 8px;font-size:11px}
 
 .feeds{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 8px}.feeds button{background:#dbeafe;color:#1e40af}.feeds button.active{background:#1d4ed8;color:white}
+
+.summary{font-size:13px;color:#64748b;margin:8px 0}.card-actions{display:flex;gap:8px;flex-wrap:wrap}.details{margin-top:14px;background:#e0f2fe;color:#075985}.detail{margin-top:14px;padding:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden}.detail-meta{font-size:13px;line-height:1.8;color:#475569}.detail h4{margin:14px 0 6px}.detail pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:12px;font:12px/1.6 ui-monospace,monospace;color:#334155}.detail a{color:#1d4ed8;overflow-wrap:anywhere}
