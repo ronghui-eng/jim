@@ -11,14 +11,22 @@ async function translateDescriptions(){
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   async function translateInBrowser(text){
     const params=new URLSearchParams({q:text,langpair:'en|zh-CN'});
-    const mm=await fetch('https://api.mymemory.translated.net/get?'+params.toString(),{headers:{'Accept':'application/json'}});
-    if(!mm.ok) throw new Error('MyMemory HTTP '+mm.status);
-    const md=await mm.json();
-    const translated=md&&md.responseData&&md.responseData.translatedText;
-    if(md.responseStatus!==200||!translated||translated.toLowerCase()===text.toLowerCase()) {
+    try{
+      const mm=await fetch('https://api.mymemory.translated.net/get?'+params.toString(),{headers:{'Accept':'application/json'}});
+      if(!mm.ok) throw new Error('MyMemory HTTP '+mm.status);
+      const md=await mm.json();
+      const translated=md&&md.responseData&&md.responseData.translatedText;
+      if(md.responseStatus===200&&translated&&translated.toLowerCase()!==text.toLowerCase()) return translated;
       throw new Error(md&&md.responseDetails?String(md.responseDetails):'MyMemory 未返回有效译文');
+    }catch(firstError){
+      const googleParams=new URLSearchParams({client:'gtx',sl:'en',tl:'zh-CN',dt:'t',q:text});
+      const google=await fetch('https://translate.googleapis.com/translate_a/single?'+googleParams.toString());
+      if(!google.ok) throw new Error('MyMemory：'+firstError.message+'；Google HTTP '+google.status);
+      const gd=await google.json();
+      const fallback=Array.isArray(gd)&&Array.isArray(gd[0])?gd[0].map(part=>part&&part[0]||'').join('').trim():'';
+      if(!fallback||fallback.toLowerCase()===text.toLowerCase()) throw new Error('MyMemory：'+firstError.message+'；Google 未返回有效译文');
+      return fallback;
     }
-    return translated;
   }
   // Use the visitor's browser connection rather than Render's shared server IP.
   // This may avoid server-side IP throttling, but public services can still rate-limit.
