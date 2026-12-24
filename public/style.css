@@ -56,5 +56,9 @@
 .toolbar #licenseFilter{min-width:150px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:14px}@media(max-width:520px){.toolbar #licenseFilter{width:100%}}
 
 .toolbar #minForks,.toolbar #updatedWithin{min-width:145px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:14px}.copy-link{margin-top:14px;background:#f1f5f9;color:#334155}.copy-link:hover{background:#e2e8f0}@media(max-width:520px){.toolbar #minForks,.toolbar #updatedWithin{width:100%}}
-\n#resetFilters{background:#e2e8f0;color:#334155}#resetFilters:hover{background:#cbd5e1}#exportVisible{background:#dbeafe;color:#1e40af}.backup-actions{flex-wrap:wrap}\n
+
+#resetFilters{background:#e2e8f0;color:#334155}#resetFilters:hover{background:#cbd5e1}#exportVisible{background:#dbeafe;color:#1e40af}.backup-actions{flex-wrap:wrap}
+
 .project .topics .topic-filter{margin:0}.project .topics .topic-filter:focus{outline:2px solid #93c5fd;outline-offset:2px}
+
+.tabs button{white-space:nowrap}.tabs{flex-wrap:wrap}
