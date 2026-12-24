@@ -62,3 +62,5 @@
 .project .topics .topic-filter{margin:0}.project .topics .topic-filter:focus{outline:2px solid #93c5fd;outline-offset:2px}
 
 .tabs button{white-space:nowrap}.tabs{flex-wrap:wrap}
+
+#randomProject{background:#0f766e}#clearRecent{background:#fee2e2;color:#991b1b}.project.random-highlight{outline:3px solid #0f766e;box-shadow:0 0 0 5px #ccfbf1;transition:outline .2s}
