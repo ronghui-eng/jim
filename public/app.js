@@ -1,6 +1,6 @@
 let password=sessionStorage.getItem('jim-site-session')||'', items=[], tab='all', category='all', feed='popular', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
 const translations = new Map();
-const translationCacheVersion = 'v3';
+const translationCacheVersion = 'v4';
 const $=id=>document.getElementById(id);
 const dateText=value=>value?new Date(value).toLocaleDateString('zh-CN'):'未知';
 $('loginBtn').onclick=async()=>{const p=$('password').value; $('loginMsg').textContent='正在验证…'; try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});const d=await r.json();if(!r.ok)throw Error(d.error);password=d.token;sessionStorage.setItem('jim-site-session',password);$('login').hidden=true;$('app').hidden=false;load();}catch(e){$('loginMsg').textContent=e.message;}};
@@ -19,51 +19,27 @@ async function load(nextFeed=feed){
   }catch(e){$('status').textContent=e.message;}
 }
 async function translateDescriptions(){
-  let index=0, finished=0, failed=0;
+  let finished=0, failed=0;
   const failureReasons=new Set();
-  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  async function translateInBrowser(text){
-    const params=new URLSearchParams({q:text,langpair:'en|zh-CN'});
-    try{
-      const mm=await fetch('https://api.mymemory.translated.net/get?'+params.toString(),{headers:{'Accept':'application/json'}});
-      if(!mm.ok) throw new Error('MyMemory HTTP '+mm.status);
-      const md=await mm.json();
-      const translated=md&&md.responseData&&md.responseData.translatedText;
-      if(md.responseStatus===200&&translated&&translated.toLowerCase()!==text.toLowerCase()) return translated;
-      throw new Error(md&&md.responseDetails?String(md.responseDetails):'MyMemory 未返回有效译文');
-    }catch(firstError){
-      const googleParams=new URLSearchParams({client:'gtx',sl:'en',tl:'zh-CN',dt:'t',q:text});
-      const google=await fetch('https://translate.googleapis.com/translate_a/single?'+googleParams.toString());
-      if(!google.ok) throw new Error('MyMemory：'+firstError.message+'；Google HTTP '+google.status);
-      const gd=await google.json();
-      const fallback=Array.isArray(gd)&&Array.isArray(gd[0])?gd[0].map(part=>part&&part[0]||'').join('').trim():'';
-      if(!fallback||fallback.toLowerCase()===text.toLowerCase()) throw new Error('MyMemory：'+firstError.message+'；Google 未返回有效译文');
-      return fallback;
-    }
-  }
-  // Use the visitor's browser connection rather than Render's shared server IP.
-  // This may avoid server-side IP throttling, but public services can still rate-limit.
-  while(index<items.length){
-    const item=items[index++];
+  for(const item of items){
     if(!item.description||item.description==='暂无项目介绍'){finished++;continue;}
-    const key='github-radar-translation:v3:'+item.url;
+    const key='github-radar-translation:v4:'+item.url;
     const cached=localStorage.getItem(key);
     if(cached){translations.set(item.url,cached);finished++;render();continue;}
     try{
-      const zh=await translateInBrowser(item.description);
+      const zh=await translateTextFree(item.description);
       translations.set(item.url,zh);
       localStorage.setItem(key,zh);
     }catch(e){
       failed++;
-      failureReasons.add(e.message||'免费翻译接口暂时不可用');
+      failureReasons.add(e.message||'Google Apps Script 翻译失败');
     }
     finished++;
     render();
-    $('status').textContent='中文翻译进度：'+finished+'/'+items.length+(failed?'（暂时失败 '+failed+' 条）':'');
-    // Gentle pacing to reduce the chance of triggering public-service limits.
-    if(index<items.length) await sleep(1200);
+    $('status').textContent='中文翻译进度：'+finished+'/'+items.length+(failed?'（失败 '+failed+' 条）':'');
+    if(finished<items.length) await new Promise(resolve=>setTimeout(resolve,900));
   }
-  $('status').textContent='翻译完成：'+(items.length-failed)+' 条成功'+(failed?'，'+failed+' 条失败':'')+'。'+(failureReasons.size?'失败原因：'+[...failureReasons].join('；'):'所有可翻译项目均已完成')+'。点击刷新可重试。';
+  $('status').textContent='翻译完成：'+(items.length-failed)+' 条成功'+(failed?'，'+failed+' 条失败':'')+'。'+(failureReasons.size?'失败原因：'+[...failureReasons].join('；'):'全部使用你的 Google Apps Script 免费翻译服务')+'。';
 }
 async function translateTextFree(text){
   const params=new URLSearchParams({text});
