@@ -1,4 +1,4 @@
-let password=sessionStorage.getItem('jim-site-session')||'', items=[], tab='all', category='all', feed='popular', page=1, hasMore=false, isLoadingMore=false, language='all', license='all', topicFilter='all', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
+let password=sessionStorage.getItem('jim-site-session')||'', items=[], tab='all', category='all', feed='popular', page=1, hasMore=false, isLoadingMore=false, language='all', license='all', topicFilter='all', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]')), recentViewed=JSON.parse(localStorage.getItem('jim-recent-viewed')||'[]');
 const translations = new Map();
 const translationCacheVersion = 'v4';
 const $=id=>document.getElementById(id);
@@ -6,7 +6,7 @@ const dateText=value=>value?new Date(value).toLocaleDateString('zh-CN'):'未知'
 $('loginBtn').onclick=async()=>{const p=$('password').value; $('loginMsg').textContent='正在验证…'; try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});const d=await r.json();if(!r.ok)throw Error(d.error);password=d.token;sessionStorage.setItem('jim-site-session',password);$('login').hidden=true;$('app').hidden=false;load();}catch(e){$('loginMsg').textContent=e.message;}};
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
 async function load(nextFeed=feed){
-  feed=nextFeed;page=1;hasMore=false;isLoadingMore=false;language='all';license='all';$('languageFilter').value='all';$('licenseFilter').value='all';
+  feed=nextFeed;page=1;hasMore=false;isLoadingMore=false;language='all';license='all';topicFilter='all';$('languageFilter').value='all';$('licenseFilter').value='all';
   document.querySelectorAll('[data-feed]').forEach(b=>b.classList.toggle('active',b.dataset.feed===feed));
   $('status').textContent=feed==='latest'?'正在查找最近7天新创建的 GitHub 项目…':'正在从 GitHub 获取热门项目…';$('loadMore').hidden=true;
   try{const r=await fetch('/api/projects?feed='+feed+'&page=1',{headers:{'x-site-password':password}});const d=await r.json();if(!r.ok)throw Error(d.error);
@@ -84,21 +84,26 @@ function projectCategory(x){
   if(/data-science|database|analytics|visualization|科学|数据|数据库|可视化|统计/.test(text))return 'data';
   return 'other';
 }
+function recordRecent(url){
+  if(!url)return;
+  recentViewed=[url,...recentViewed.filter(x=>x!==url)].slice(0,50);
+  localStorage.setItem('jim-recent-viewed',JSON.stringify(recentViewed));
+}
 function render(){
   const q=$('search').value.toLowerCase();
   $('loadMore').hidden=!hasMore;
   const sortBy=$('sort').value;
-  const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&(language==='all'||x.language===language)&&(license==='all'||x.license===license)&&(topicFilter==='all'||(x.topics||[]).includes(topicFilter))&&Number(x.stars||0)>=Number($('minStars').value||0)&&Number(x.forks||0)>=Number($('minForks').value||0)&&(!Number($('updatedWithin').value)||Date.now()-new Date(x.updated||0).getTime()<=Number($('updatedWithin').value)*86400000)&&[x.name,x.description,translations.get(x.url)||'',x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q)).sort((a,b)=>sortBy==='updated'?new Date(b.updated||0)-new Date(a.updated||0):sortBy==='created'?new Date(b.created||0)-new Date(a.created||0):sortBy==='name'?a.name.localeCompare(b.name):sortBy==='forks'?Number(b.forks||0)-Number(a.forks||0):sortBy==='issues'?Number(b.openIssues||0)-Number(a.openIssues||0):Number(b.stars||0)-Number(a.stars||0));
+  const list=items.filter(x=>(tab==='all'||(tab==='saved'&&saved.has(x.url))||(tab==='recent'&&recentViewed.includes(x.url)))&&(category==='all'||projectCategory(x)===category)&&(language==='all'||x.language===language)&&(license==='all'||x.license===license)&&(topicFilter==='all'||(x.topics||[]).includes(topicFilter))&&Number(x.stars||0)>=Number($('minStars').value||0)&&Number(x.forks||0)>=Number($('minForks').value||0)&&(!Number($('updatedWithin').value)||Date.now()-new Date(x.updated||0).getTime()<=Number($('updatedWithin').value)*86400000)&&[x.name,x.description,translations.get(x.url)||'',x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q)).sort((a,b)=>tab==='recent'?recentViewed.indexOf(a.url)-recentViewed.indexOf(b.url):sortBy==='updated'?new Date(b.updated||0)-new Date(a.updated||0):sortBy==='created'?new Date(b.created||0)-new Date(a.created||0):sortBy==='name'?a.name.localeCompare(b.name):sortBy==='forks'?Number(b.forks||0)-Number(a.forks||0):sortBy==='issues'?Number(b.openIssues||0)-Number(a.openIssues||0):Number(b.stars||0)-Number(a.stars||0));
   $('projects').innerHTML=list.map(x=>{
     const zh=translations.get(x.url);
     const topics=(x.topics||[]).slice(0,5).map(t=>'<button type="button" class="topic topic-filter" data-topic="'+esc(t)+'" title="点击筛选此主题">'+esc(t)+'</button>').join('');
-    return `<article class="project" data-url="${esc(x.url)}"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p class="translated-description"><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="translated-description muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${Number(x.stars||0).toLocaleString()}</span><span>Fork ${Number(x.forks||0).toLocaleString()}</span><span>Issue ${Number(x.openIssues||0).toLocaleString()}</span><span>${esc(x.language)}</span><span>许可证 ${esc(x.license||'未注明')}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<div class="card-actions"><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}">查看详情</button><button class="copy-link" data-url="${esc(x.url)}">复制链接</button></div><div class="detail" hidden></div></article>`;
+    return `<article class="project" data-url="${esc(x.url)}"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p class="translated-description"><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="translated-description muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${Number(x.stars||0).toLocaleString()}</span><span>Fork ${Number(x.forks||0).toLocaleString()}</span><span>Issue ${Number(x.openIssues||0).toLocaleString()}</span><span>${esc(x.language)}</span><span>许可证 ${esc(x.license||'未注明')}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<div class="card-actions"><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}" data-url="${esc(x.url)}">查看详情</button><button class="copy-link" data-url="${esc(x.url)}">复制链接</button></div><div class="detail" hidden></div></article>`;
   }).join('')||'<p class="muted">没有找到项目</p>';
-  $('summary').textContent='已加载 '+items.length+' 个项目 · 当前符合条件 '+document.querySelectorAll('.project').length+' 个 · 已收藏 '+saved.size+' 个'+(topicFilter!=='all'?' · 主题：'+topicFilter:'');
+  $('summary').textContent='已加载 '+items.length+' 个项目 · 当前符合条件 '+document.querySelectorAll('.project').length+' 个 · 已收藏 '+saved.size+' 个'+(tab==='recent'?' · 最近浏览 '+recentViewed.length+' 个':'')+(topicFilter!=='all'?' · 主题：'+topicFilter:'');
   document.querySelectorAll('.details').forEach(b=>b.onclick=async()=>{
     const panel=b.parentElement.nextElementSibling;
     if(!panel.hidden){panel.hidden=true;b.textContent='查看详情';return;}
-    panel.hidden=false;b.textContent='收起详情';if(panel.dataset.loaded==='1')return;
+    panel.hidden=false;b.textContent='收起详情';recordRecent(b.dataset.url);if(panel.dataset.loaded==='1')return;
     panel.textContent='正在读取 GitHub 项目详情和 README…';
     try{
       const r=await fetch('/api/repo?name='+encodeURIComponent(b.dataset.name),{headers:{'x-site-password':password}});
