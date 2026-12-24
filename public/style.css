@@ -6,3 +6,20 @@
 .summary{font-size:13px;color:#64748b;margin:8px 0}.card-actions{display:flex;gap:8px;flex-wrap:wrap}.details{margin-top:14px;background:#e0f2fe;color:#075985}.detail{margin-top:14px;padding:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden}.detail-meta{font-size:13px;line-height:1.8;color:#475569}.detail h4{margin:14px 0 6px}.detail pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:12px;font:12px/1.6 ui-monospace,monospace;color:#334155}.detail a{color:#1d4ed8;overflow-wrap:anywhere}
 
 .toolbar select{min-width:190px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:14px}.readme-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}.readme-translate{background:#0f766e}.readme-translate:disabled{opacity:.6;cursor:wait}.detail h5{margin:12px 0 6px;color:#334155}.readme-result{border-color:#99f6e4!important;background:#f0fdfa!important}@media(max-width:520px){.toolbar select{width:100%}}
+
+.readme-content{background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:18px 20px;margin:8px 0 16px;color:#334155;font-size:14px;line-height:1.85;overflow-wrap:anywhere}
+.readme-content h1,.readme-content h2,.readme-content h3,.readme-content h4{color:#172554;line-height:1.35;margin:1.25em 0 .55em}
+.readme-content h1{font-size:1.65em}.readme-content h2{font-size:1.4em}.readme-content h3{font-size:1.18em}
+.readme-content p{margin:.7em 0;min-height:0;color:#334155;font-size:14px}
+.readme-content a{color:#2563eb;text-decoration:underline}
+.readme-content img{max-width:100%;height:auto;border-radius:7px}
+.readme-content figure{margin:10px 0;text-align:center}
+.readme-content blockquote{margin:12px 0;padding:8px 14px;border-left:4px solid #93c5fd;background:#eff6ff;color:#475569}
+.readme-content ul,.readme-content ol{padding-left:24px;margin:8px 0}
+.readme-content li{padding:2px 0}
+.readme-content pre{white-space:pre;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:8px;padding:14px;font:12px/1.65 ui-monospace,monospace}
+.readme-content pre code{font:inherit;color:inherit}
+.readme-content :not(pre)>code{background:#f1f5f9;color:#be123c;border-radius:4px;padding:2px 5px;font:12px ui-monospace,monospace}
+.readme-content hr{border:0;border-top:1px solid #e2e8f0;margin:18px 0}
+.readme-content table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}
+.readme-content th,.readme-content td{border:1px solid #e2e8f0;padding:7px 10px}
