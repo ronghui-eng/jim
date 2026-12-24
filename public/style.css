@@ -81,3 +81,5 @@
 @media(max-width:520px){.compare-dialog{padding:8px}.compare-panel{padding:12px;max-height:92vh}.compare-bar{bottom:6px}}
 
 #compareBar[hidden],#compareDialog[hidden]{display:none!important}
+
+.project-rating{padding:7px 10px;background:#fefce8;border-radius:6px;color:#854d0e!important;min-height:0!important}.rate-project{margin-top:14px;background:#fef9c3;color:#854d0e}.rate-project:hover{background:#fef08a}
