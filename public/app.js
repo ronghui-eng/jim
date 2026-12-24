@@ -25,21 +25,27 @@ async function translateDescriptions(){
     if(!item.description||item.description==='暂无项目介绍'){finished++;continue;}
     const key='github-radar-translation:v4:'+item.url;
     const cached=localStorage.getItem(key);
-    if(cached){translations.set(item.url,cached);finished++;render();continue;}
+    if(cached){translations.set(item.url,cached);updateDescriptionTranslation(item,cached);finished++;continue;}
     try{
       const zh=await translateTextFree(item.description);
       translations.set(item.url,zh);
       localStorage.setItem(key,zh);
+      updateDescriptionTranslation(item,zh);
     }catch(e){
       failed++;
       failureReasons.add(e.message||'Google Apps Script 翻译失败');
     }
     finished++;
-    render();
     $('status').textContent='中文翻译进度：'+finished+'/'+items.length+(failed?'（失败 '+failed+' 条）':'');
     if(finished<items.length) await new Promise(resolve=>setTimeout(resolve,900));
   }
   $('status').textContent='翻译完成：'+(items.length-failed)+' 条成功'+(failed?'，'+failed+' 条失败':'')+'。'+(failureReasons.size?'失败原因：'+[...failureReasons].join('；'):'全部使用你的 Google Apps Script 免费翻译服务')+'。';
+}
+function updateDescriptionTranslation(item, translated){
+  const saveButton=[...document.querySelectorAll('.save')].find(button=>button.dataset.url===item.url);
+  const card=saveButton?.closest('.project');
+  const target=card?.querySelector('.translated-description');
+  if(target) target.innerHTML='<strong>中文翻译：</strong><br>'+esc(translated);
 }
 async function translateTextFree(text){
   const params=new URLSearchParams({text});
@@ -73,7 +79,7 @@ function render(){
   $('projects').innerHTML=list.map(x=>{
     const zh=translations.get(x.url);
     const topics=(x.topics||[]).slice(0,5).map(t=>'<span class="topic">'+esc(t)+'</span>').join('');
-    return `<article class="project"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${x.stars.toLocaleString()}</span><span>${esc(x.language)}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<div class="card-actions"><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}">查看详情</button></div><div class="detail" hidden></div></article>`;
+    return `<article class="project"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p class="translated-description"><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="translated-description muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${x.stars.toLocaleString()}</span><span>${esc(x.language)}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<div class="card-actions"><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}">查看详情</button></div><div class="detail" hidden></div></article>`;
   }).join('')||'<p class="muted">没有找到项目</p>';
   document.querySelectorAll('.details').forEach(b=>b.onclick=async()=>{
     const panel=b.parentElement.nextElementSibling;
