@@ -119,7 +119,7 @@ app.get('/api/translate', async (req,res) => {
     let data;
     try { data = JSON.parse(body); }
     catch (_) {
-      const preview = body.replace(/<script[\\s\\S]*?<\\/script>/gi,' ').replace(/<style[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim().slice(0,180);
+      const preview = body.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,180);
       const host = (()=>{try{return new URL(response.url).host;}catch(_){return 'unknown';}})();
       throw new Error('Google Apps Script 没有返回 JSON（HTTP '+response.status+'，最终地址 '+host+'，内容类型 '+(response.headers.get('content-type')||'未知')+'）。响应内容：'+(preview||'空白')+'。请检查 Web App 是否部署为“执行身份：我自己、访问权限：任何人”，并使用 /exec 结尾的部署网址。');
     }
