@@ -23,5 +23,19 @@ app.get('/api/projects', async (req,res) => {
     res.json((data.items || []).map(x => ({name:x.full_name, description:x.description || '暂无项目介绍', url:x.html_url, stars:x.stargazers_count, language:x.language || '未注明', updated:x.updated_at, topics:x.topics || []})));
   } catch(e) { res.status(502).json({error:'暂时无法读取 GitHub 项目：'+e.message}); }
 });
+// Translate short GitHub descriptions to Simplified Chinese.
+app.get('/api/translate', async (req,res) => {
+  const text = String(req.query.text || '').trim().slice(0,500);
+  if (!text) return res.json({translation:''});
+  try {
+    const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=en|zh-CN';
+    const response = await fetch(url, {headers:{'User-Agent':'github-radar-cn'}});
+    if (!response.ok) throw new Error('Translation service unavailable');
+    const data = await response.json();
+    const translation = data.responseData && data.responseData.translatedText;
+    if (!translation) throw new Error('No translation returned');
+    res.json({translation});
+  } catch(e) { res.status(502).json({error:'暂时无法翻译'}); }
+});
 app.get('*', (req,res) => res.sendFile(path.join(__dirname,'public','index.html')));
 app.listen(PORT, () => console.log(`GitHub Radar listening on ${PORT}`));
