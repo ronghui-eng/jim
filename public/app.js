@@ -194,7 +194,8 @@ $('exportVisible').onclick=()=>{
   a.href=url;a.download='jim-当前项目列表-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(url);
   $('status').textContent='已导出 '+rows.length+' 个当前显示项目。';
 };
-\n$('exportSaved').onclick=()=>{
+
+$('exportSaved').onclick=()=>{
   const data={format:'jim-favorites',version:1,exportedAt:new Date().toISOString(),favorites:[...saved]};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='jim-收藏备份-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);
