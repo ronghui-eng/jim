@@ -129,7 +129,7 @@ function render(){
         const btn=panel.querySelector('.readme-translate'),status=panel.querySelector('.readme-status'),area=panel.querySelector('.readme-chinese'),output=panel.querySelector('.readme-result');
         const cacheKey='github-radar-readme:v2:'+b.dataset.name;
         const cached=localStorage.getItem(cacheKey);
-        if(cached){output.innerHTML=renderMarkdown(cached);area.hidden=false;bindReadmeTools(area);status.textContent='已使用本地缓存译文';return;}
+        if(cached){output.innerHTML=renderMarkdown(cached);area.hidden=false;bindReadmeTools(area);status.textContent='已使用本地缓存译文';panel.querySelector('[data-readme-view="chinese"]').click();buildReadmeToc(output,panel.querySelector('.readme-toc'));return;}
         btn.disabled=true;status.textContent='正在逐段翻译 README，请稍候…';
         try{const translated=await translateReadme(d.readme||'');output.innerHTML=renderMarkdown(translated);area.hidden=false;bindReadmeTools(area);localStorage.setItem(cacheKey,translated);status.textContent='README 中文翻译完成';panel.querySelector('[data-readme-view="chinese"]').click();buildReadmeToc(output,toc);}
         catch(err){status.textContent='翻译暂时失败：'+err.message;}
