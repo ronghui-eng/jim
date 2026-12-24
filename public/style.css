@@ -48,3 +48,5 @@
 .readme-content th,.readme-content td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;vertical-align:top}
 .readme-content .readme-code-bar button:hover{background:#475569}
 @media(max-width:520px){.readme-content{padding:13px}.readme-toc{padding:10px}.readme-content table{min-width:480px}}
+
+.load-more-wrap{text-align:center;padding:22px}.load-more-wrap button{min-width:180px;background:#0f766e}.load-more-wrap button:disabled{opacity:.6;cursor:wait}.toolbar #languageFilter{min-width:155px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:14px}@media(max-width:520px){.toolbar #languageFilter{width:100%}}
