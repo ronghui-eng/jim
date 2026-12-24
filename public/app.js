@@ -58,7 +58,7 @@ async function translateTextFree(text){
 }
 async function translateReadme(source){
   const lines=String(source||'').replace(/\r/g,'').split('\n'),out=[];let inCode=false,buffer=[],translatedChunks=0;
-  const flush=async()=>{if(!buffer.length)return;if(translatedChunks)await new Promise(resolve=>setTimeout(resolve,1000));const tokens=[],raw=buffer.join('\n');const safe=raw.replace(/(!?\[[^\]]*\]\([^)]*\)|\x60[^\x60]*\x60|https?:\/\/[^\s)]+|<[^>]+>)/g,m=>{const key='ZXQKEEP'+tokens.length+'QXZ';tokens.push(m);return key;});const translated=await translateTextFree(safe);out.push(translated.replace(/ZXQKEEP(\d+)QXZ/g,(_,n)=>tokens[Number(n)]||''));translatedChunks++;buffer=[];};
+  const flush=async()=>{if(!buffer.length)return;if(translatedChunks)await new Promise(resolve=>setTimeout(resolve,1000));const tokens=[],raw=buffer.join('\n');const safe=raw.replace(/(!?\[[^\]]*\]\([^)]*\)|\x60[^\x60]*\x60|https?:\/\/[^\s)]+|<[^>]+>)/g,m=>{const key='ZXQKEEP'+tokens.length+'QXZ';tokens.push(m);return key;});let translated;try{translated=await translateTextFree(safe);}catch(error){if(String(error.message||'').includes('没有返回有效译文')){out.push(raw);translatedChunks++;buffer=[];return;}throw error;}out.push(translated.replace(/ZXQKEEP(\d+)QXZ/g,(_,n)=>tokens[Number(n)]||''));translatedChunks++;buffer=[];};
   for(const line of lines){if(/^\s*(\x60{3}|~~~)/.test(line)){await flush();inCode=!inCode;out.push(line);continue;}if(inCode||!line.trim()){await flush();out.push(line);continue;}buffer.push(line);if(buffer.join('\n').length>=350)await flush();}
   await flush();return out.join('\n');
 }
@@ -101,7 +101,7 @@ function render(){
       });
       panel.querySelector('.readme-translate').onclick=async()=>{
         const btn=panel.querySelector('.readme-translate'),status=panel.querySelector('.readme-status'),area=panel.querySelector('.readme-chinese'),output=panel.querySelector('.readme-result');
-        const cacheKey='github-radar-readme:v4:'+b.dataset.name;
+        const cacheKey='github-radar-readme:v5:'+b.dataset.name;
         const cached=localStorage.getItem(cacheKey);
         if(cached){output.innerHTML=renderMarkdown(cached);area.hidden=false;bindReadmeTools(area);status.textContent='已使用本地缓存译文';panel.querySelector('[data-readme-view="chinese"]').click();buildReadmeToc(output,panel.querySelector('.readme-toc'));return;}
         btn.disabled=true;status.textContent='正在逐段翻译 README，请稍候…';
