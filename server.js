@@ -16,11 +16,19 @@ app.get('/api/projects', async (req,res) => {
   try {
     const headers = {'Accept':'application/vnd.github+json','User-Agent':'github-radar-cn'};
     if (GITHUB_TOKEN) headers.Authorization = `Bearer ${GITHUB_TOKEN}`;
-    const q = encodeURIComponent('stars:>100 pushed:>2025-01-01');
+    const feed = req.query.feed === 'latest' ? 'latest' : 'popular';
+    let query;
+    if (feed === 'latest') {
+      const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      query = `stars:>5 created:>=${since}`;
+    } else {
+      query = 'stars:>100 pushed:>2025-01-01';
+    }
+    const q = encodeURIComponent(query);
     const r = await fetch(`https://api.github.com/search/repositories?q=${q}&sort=stars&order=desc&per_page=30`, {headers});
     if (!r.ok) throw new Error(`GitHub API ${r.status}`);
     const data = await r.json();
-    res.json((data.items || []).map(x => ({name:x.full_name, description:x.description || '暂无项目介绍', url:x.html_url, stars:x.stargazers_count, language:x.language || '未注明', updated:x.updated_at, topics:x.topics || []})));
+    res.json((data.items || []).map(x => ({name:x.full_name, description:x.description || '暂无项目介绍', url:x.html_url, stars:x.stargazers_count, language:x.language || '未注明', updated:x.updated_at, created:x.created_at, topics:x.topics || []})));
   } catch(e) { res.status(502).json({error:'暂时无法读取 GitHub 项目：'+e.message}); }
 });
 const translationCache = new Map();
