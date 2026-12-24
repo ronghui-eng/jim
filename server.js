@@ -50,11 +50,57 @@ app.get('/api/repo', async (req,res) => {
   } catch(e) { res.status(502).json({error:'读取项目详情失败：'+e.message}); }
 });
 const translationCache = new Map();
-async function timedFetch(url, options = {}, timeoutMs = 20000) {
+async function timedFetch(url, options = {}, timeoutMs = 12000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try { return await fetch(url, {...options, signal:controller.signal}); }
   finally { clearTimeout(timer); }
+}
+function splitUtf8(text, maxBytes = 450) {
+  const chunks = [];
+  let current = '';
+  for (const char of text) {
+    if (Buffer.byteLength(current + char, 'utf8') > maxBytes && current) {
+      chunks.push(current);
+      current = '';
+    }
+    current += char;
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+async function translateWithMyMemory(text) {
+  const chunks = splitUtf8(text, 430);
+  const results = [];
+  for (let i = 0; i < chunks.length; i++) {
+    const params = new URLSearchParams({q:chunks[i],langpair:'en|zh-CN',mt:'1'});
+    const response = await timedFetch('https://api.mymemory.translated.net/get?'+params.toString(), {
+      headers:{'Accept':'application/json','User-Agent':'jim-github-project-explorer/1.0'}
+    }, 12000);
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok || Number(data.responseStatus) !== 200) {
+      throw new Error('MyMemory '+(data.responseDetails || ('HTTP '+response.status)));
+    }
+    const translated = String(data.responseData?.translatedText || '').trim();
+    if (!translated || translated.toLowerCase() === chunks[i].trim().toLowerCase()) {
+      throw new Error('MyMemory 没有返回有效译文');
+    }
+    results.push(translated);
+    if (i < chunks.length - 1) await new Promise(resolve=>setTimeout(resolve,350));
+  }
+  return results.join('');
+}
+async function translateWithLibreMirror(baseUrl, text) {
+  const response = await timedFetch(baseUrl+'/translate', {
+    method:'POST',
+    headers:{'Content-Type':'application/json','Accept':'application/json','User-Agent':'jim-github-project-explorer/1.0'},
+    body:JSON.stringify({q:text,source:'en',target:'zh'})
+  }, 15000);
+  const data = await response.json().catch(()=>({}));
+  if (!response.ok) throw new Error(new URL(baseUrl).host+' HTTP '+response.status+(data.error?': '+data.error:''));
+  const translated = String(data.translatedText || '').trim();
+  if (!translated || translated.toLowerCase() === text.trim().toLowerCase()) throw new Error(new URL(baseUrl).host+' 未返回有效译文');
+  return translated;
 }
 app.get('/api/translate', async (req,res) => {
   if (SITE_PASSWORD && req.get('x-site-password') !== SITE_PASSWORD) return res.status(401).json({error:'请先登录'});
@@ -62,21 +108,41 @@ app.get('/api/translate', async (req,res) => {
   if (!text) return res.json({translation:''});
   const cacheKey = text.toLowerCase();
   if (translationCache.has(cacheKey)) return res.json({translation:translationCache.get(cacheKey),cached:true});
+  const errors = [];
+  // 先用有明确免费额度的 MyMemory；超过其限制时自动切换到独立的 LibreTranslate 公共镜像。
+  try {
+    const translation = await translateWithMyMemory(text);
+    translationCache.set(cacheKey,translation);
+    return res.json({translation,provider:'MyMemory'});
+  } catch (e) { errors.push(e.message); }
+  const mirrors = [
+    'https://translate.terraprint.co',
+    'https://trans.zillyhuhn.com',
+    'https://translate.foxhaven.cyou'
+  ];
+  for (const mirror of mirrors) {
+    try {
+      const translation = await translateWithLibreMirror(mirror,text);
+      translationCache.set(cacheKey,translation);
+      return res.json({translation,provider:'LibreTranslate'});
+    } catch (e) { errors.push(e.message); }
+  }
+  // Google 非官方接口只作为最后备用，不再是唯一翻译来源。
   try {
     const params = new URLSearchParams({client:'gtx',sl:'en',tl:'zh-CN',dt:'t',q:text});
-    const response = await timedFetch('https://translate.googleapis.com/translate_a/single?'+params.toString(), {'headers':{'Accept':'application/json'}}, 20000);
-    if (!response.ok) throw new Error('Google 翻译 HTTP '+response.status);
+    const response = await timedFetch('https://translate.googleapis.com/translate_a/single?'+params.toString(), {
+      headers:{'Accept':'application/json','User-Agent':'Mozilla/5.0 (compatible; jim/1.0)'}
+    }, 12000);
+    if (!response.ok) throw new Error('Google HTTP '+response.status);
     const data = await response.json();
     const parts = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : [];
     const translation = parts.map(part=>Array.isArray(part)?part[0]||'':'').join('').trim();
-    if (!translation || translation.toLowerCase() === text.toLowerCase()) throw new Error('Google 翻译没有返回有效内容');
+    if (!translation || translation.toLowerCase() === text.toLowerCase()) throw new Error('Google 未返回有效译文');
     translationCache.set(cacheKey,translation);
-    if (translationCache.size > 2000) translationCache.delete(translationCache.keys().next().value);
-    return res.json({translation});
-  } catch (e) {
-    console.error('Free translation failed:',e.message);
-    return res.status(502).json({error:'免费翻译服务暂时不可用',details:e.message});
-  }
+    return res.json({translation,provider:'Google备用'});
+  } catch (e) { errors.push(e.message); }
+  console.error('All free translation providers failed:',errors.join(' | '));
+  return res.status(502).json({error:'当前所有免费翻译服务都暂时不可用，请稍后重试。',details:errors.join('；')});
 });
 app.get('*', (req,res) => res.sendFile(path.join(__dirname,'public','index.html')));
 app.listen(PORT, () => console.log(`GitHub Radar listening on ${PORT}`));
