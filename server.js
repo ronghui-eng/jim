@@ -50,6 +50,12 @@ app.get('/api/repo', async (req,res) => {
   } catch(e) { res.status(502).json({error:'读取项目详情失败：'+e.message}); }
 });
 const translationCache = new Map();
+async function timedFetch(url, options = {}, timeoutMs = 20000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try { return await fetch(url, {...options, signal:controller.signal}); }
+  finally { clearTimeout(timer); }
+}
 app.get('/api/translate', async (req,res) => {
   if (SITE_PASSWORD && req.get('x-site-password') !== SITE_PASSWORD) return res.status(401).json({error:'请先登录'});
   const text = String(req.query.text || '').trim().slice(0,1800);
