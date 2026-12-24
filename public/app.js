@@ -1,4 +1,4 @@
-let password=sessionStorage.getItem('jim-site-session')||'', items=[], tab='all', category='all', feed='popular', page=1, hasMore=false, isLoadingMore=false, language='all', license='all', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
+let password=sessionStorage.getItem('jim-site-session')||'', items=[], tab='all', category='all', feed='popular', page=1, hasMore=false, isLoadingMore=false, language='all', license='all', topicFilter='all', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
 const translations = new Map();
 const translationCacheVersion = 'v4';
 const $=id=>document.getElementById(id);
@@ -88,13 +88,13 @@ function render(){
   const q=$('search').value.toLowerCase();
   $('loadMore').hidden=!hasMore;
   const sortBy=$('sort').value;
-  const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&(language==='all'||x.language===language)&&(license==='all'||x.license===license)&&Number(x.stars||0)>=Number($('minStars').value||0)&&Number(x.forks||0)>=Number($('minForks').value||0)&&(!Number($('updatedWithin').value)||Date.now()-new Date(x.updated||0).getTime()<=Number($('updatedWithin').value)*86400000)&&[x.name,x.description,translations.get(x.url)||'',x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q)).sort((a,b)=>sortBy==='updated'?new Date(b.updated||0)-new Date(a.updated||0):sortBy==='created'?new Date(b.created||0)-new Date(a.created||0):sortBy==='name'?a.name.localeCompare(b.name):sortBy==='forks'?Number(b.forks||0)-Number(a.forks||0):Number(b.stars||0)-Number(a.stars||0));
+  const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&(language==='all'||x.language===language)&&(license==='all'||x.license===license)&&(topicFilter==='all'||(x.topics||[]).includes(topicFilter))&&Number(x.stars||0)>=Number($('minStars').value||0)&&Number(x.forks||0)>=Number($('minForks').value||0)&&(!Number($('updatedWithin').value)||Date.now()-new Date(x.updated||0).getTime()<=Number($('updatedWithin').value)*86400000)&&[x.name,x.description,translations.get(x.url)||'',x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q)).sort((a,b)=>sortBy==='updated'?new Date(b.updated||0)-new Date(a.updated||0):sortBy==='created'?new Date(b.created||0)-new Date(a.created||0):sortBy==='name'?a.name.localeCompare(b.name):sortBy==='forks'?Number(b.forks||0)-Number(a.forks||0):sortBy==='issues'?Number(b.openIssues||0)-Number(a.openIssues||0):Number(b.stars||0)-Number(a.stars||0));
   $('projects').innerHTML=list.map(x=>{
     const zh=translations.get(x.url);
-    const topics=(x.topics||[]).slice(0,5).map(t=>'<span class="topic">'+esc(t)+'</span>').join('');
+    const topics=(x.topics||[]).slice(0,5).map(t=>'<button type="button" class="topic topic-filter" data-topic="'+esc(t)+'" title="点击筛选此主题">'+esc(t)+'</button>').join('');
     return `<article class="project" data-url="${esc(x.url)}"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p class="translated-description"><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="translated-description muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${Number(x.stars||0).toLocaleString()}</span><span>Fork ${Number(x.forks||0).toLocaleString()}</span><span>Issue ${Number(x.openIssues||0).toLocaleString()}</span><span>${esc(x.language)}</span><span>许可证 ${esc(x.license||'未注明')}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<div class="card-actions"><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}">查看详情</button><button class="copy-link" data-url="${esc(x.url)}">复制链接</button></div><div class="detail" hidden></div></article>`;
   }).join('')||'<p class="muted">没有找到项目</p>';
-  $('summary').textContent='已加载 '+items.length+' 个项目 · 当前符合条件 '+document.querySelectorAll('.project').length+' 个 · 已收藏 '+saved.size+' 个';
+  $('summary').textContent='已加载 '+items.length+' 个项目 · 当前符合条件 '+document.querySelectorAll('.project').length+' 个 · 已收藏 '+saved.size+' 个'+(topicFilter!=='all'?' · 主题：'+topicFilter:'');
   document.querySelectorAll('.details').forEach(b=>b.onclick=async()=>{
     const panel=b.parentElement.nextElementSibling;
     if(!panel.hidden){panel.hidden=true;b.textContent='查看详情';return;}
@@ -126,6 +126,7 @@ function render(){
       panel.dataset.loaded='1';
     }catch(e){panel.textContent=e.message;}
   });
+  document.querySelectorAll('.topic-filter').forEach(b=>b.onclick=()=>{topicFilter=b.dataset.topic;render();$('status').textContent='已按主题筛选：'+topicFilter+'；再次点击清空筛选可恢复全部。';});
   document.querySelectorAll('.save').forEach(b=>b.onclick=()=>{saved.has(b.dataset.url)?saved.delete(b.dataset.url):saved.add(b.dataset.url);localStorage.setItem('github-radar-saved',JSON.stringify([...saved]));render();});
   document.querySelectorAll('.copy-link').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.url);b.textContent='已复制';}catch{b.textContent='复制失败';}setTimeout(()=>b.textContent='复制链接',1500);});
 }
@@ -179,7 +180,7 @@ $('search').oninput=render;$('sort').onchange=render;$('minStars').onchange=rend
 
 $('resetFilters').onclick=()=>{
   $('search').value='';$('languageFilter').value='all';$('licenseFilter').value='all';$('minStars').value='0';$('minForks').value='0';$('updatedWithin').value='0';$('sort').value='stars';
-  language='all';license='all';tab='all';category='all';
+  language='all';license='all';topicFilter='all';tab='all';category='all';
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab==='all'));
   document.querySelectorAll('[data-category]').forEach(b=>b.classList.toggle('active',b.dataset.category==='all'));
   render();$('status').textContent='已清空所有筛选条件。';
