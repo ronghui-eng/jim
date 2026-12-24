@@ -1,4 +1,4 @@
-let password=sessionStorage.getItem('jim-site-session')||'', items=[], tab='all', category='all', feed='popular', page=1, hasMore=false, isLoadingMore=false, language='all', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
+let password=sessionStorage.getItem('jim-site-session')||'', items=[], tab='all', category='all', feed='popular', page=1, hasMore=false, isLoadingMore=false, language='all', license='all', saved=new Set(JSON.parse(localStorage.getItem('github-radar-saved')||'[]'));
 const translations = new Map();
 const translationCacheVersion = 'v4';
 const $=id=>document.getElementById(id);
@@ -6,20 +6,25 @@ const dateText=value=>value?new Date(value).toLocaleDateString('zh-CN'):'未知'
 $('loginBtn').onclick=async()=>{const p=$('password').value; $('loginMsg').textContent='正在验证…'; try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});const d=await r.json();if(!r.ok)throw Error(d.error);password=d.token;sessionStorage.setItem('jim-site-session',password);$('login').hidden=true;$('app').hidden=false;load();}catch(e){$('loginMsg').textContent=e.message;}};
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
 async function load(nextFeed=feed){
-  feed=nextFeed;page=1;hasMore=false;isLoadingMore=false;language='all';$('languageFilter').value='all';
+  feed=nextFeed;page=1;hasMore=false;isLoadingMore=false;language='all';license='all';$('languageFilter').value='all';$('licenseFilter').value='all';
   document.querySelectorAll('[data-feed]').forEach(b=>b.classList.toggle('active',b.dataset.feed===feed));
   $('status').textContent=feed==='latest'?'正在查找最近7天新创建的 GitHub 项目…':'正在从 GitHub 获取热门项目…';$('loadMore').hidden=true;
   try{const r=await fetch('/api/projects?feed='+feed+'&page=1',{headers:{'x-site-password':password}});const d=await r.json();if(!r.ok)throw Error(d.error);
-    items=d;hasMore=d.length===30;translations.clear();updateLanguageOptions();$('status').textContent='已加载 '+items.length+' 个项目，正在翻译中文介绍…';render();translateDescriptions(items);
+    items=d;hasMore=d.length===30;translations.clear();updateLanguageOptions();updateLicenseOptions();$('status').textContent='已加载 '+items.length+' 个项目，正在翻译中文介绍…';render();translateDescriptions(items);
   }catch(e){$('status').textContent=e.message;}
 }
 async function loadMoreProjects(){
   if(isLoadingMore||!hasMore)return;isLoadingMore=true;$('loadMore').disabled=true;$('loadMore').textContent='正在加载…';
   try{const nextPage=page+1;const r=await fetch('/api/projects?feed='+feed+'&page='+nextPage,{headers:{'x-site-password':password}});const d=await r.json();if(!r.ok)throw Error(d.error);
-    const known=new Set(items.map(x=>x.url)),fresh=d.filter(x=>!known.has(x.url));items.push(...fresh);page=nextPage;hasMore=d.length===30&&page<10;updateLanguageOptions();render();
+    const known=new Set(items.map(x=>x.url)),fresh=d.filter(x=>!known.has(x.url));items.push(...fresh);page=nextPage;hasMore=d.length===30&&page<10;updateLanguageOptions();updateLicenseOptions();render();
     $('status').textContent='已加载 '+items.length+' 个项目'+(hasMore?'，还可以继续加载':'，已显示当前结果');translateDescriptions(fresh);
   }catch(e){$('status').textContent='加载更多失败：'+e.message;}
   finally{isLoadingMore=false;$('loadMore').disabled=false;$('loadMore').textContent='加载更多项目';$('loadMore').hidden=!hasMore;}
+}
+function updateLicenseOptions(){
+  const select=$('licenseFilter'),previous=license,licenses=[...new Set(items.map(x=>x.license).filter(x=>x&&x!=='未注明'))].sort((a,b)=>a.localeCompare(b));
+  select.innerHTML='<option value="all">全部许可证</option>'+licenses.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+  license=licenses.includes(previous)?previous:'all';select.value=license;
 }
 function updateLanguageOptions(){
   const select=$('languageFilter'),previous=language,langs=[...new Set(items.map(x=>x.language).filter(x=>x&&x!=='未注明'))].sort((a,b)=>a.localeCompare(b));
@@ -83,11 +88,11 @@ function render(){
   const q=$('search').value.toLowerCase();
   $('summary').textContent='当前列表 '+items.length+' 个项目 · 已收藏 '+saved.size+' 个';$('loadMore').hidden=!hasMore;
   const sortBy=$('sort').value;
-  const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&(language==='all'||x.language===language)&&Number(x.stars||0)>=Number($('minStars').value||0)&&[x.name,x.description,translations.get(x.url)||'',x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q)).sort((a,b)=>sortBy==='updated'?new Date(b.updated||0)-new Date(a.updated||0):sortBy==='created'?new Date(b.created||0)-new Date(a.created||0):sortBy==='name'?a.name.localeCompare(b.name):sortBy==='forks'?Number(b.forks||0)-Number(a.forks||0):Number(b.stars||0)-Number(a.stars||0));
+  const list=items.filter(x=>(tab==='all'||saved.has(x.url))&&(category==='all'||projectCategory(x)===category)&&(language==='all'||x.language===language)&&(license==='all'||x.license===license)&&Number(x.stars||0)>=Number($('minStars').value||0)&&[x.name,x.description,translations.get(x.url)||'',x.language,...(x.topics||[])].join(' ').toLowerCase().includes(q)).sort((a,b)=>sortBy==='updated'?new Date(b.updated||0)-new Date(a.updated||0):sortBy==='created'?new Date(b.created||0)-new Date(a.created||0):sortBy==='name'?a.name.localeCompare(b.name):sortBy==='forks'?Number(b.forks||0)-Number(a.forks||0):Number(b.stars||0)-Number(a.stars||0));
   $('projects').innerHTML=list.map(x=>{
     const zh=translations.get(x.url);
     const topics=(x.topics||[]).slice(0,5).map(t=>'<span class="topic">'+esc(t)+'</span>').join('');
-    return `<article class="project"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p class="translated-description"><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="translated-description muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${x.stars.toLocaleString()}</span><span>${esc(x.language)}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<div class="card-actions"><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}">查看详情</button></div><div class="detail" hidden></div></article>`;
+    return `<article class="project"><h3><a href="${x.url}" target="_blank" rel="noopener">${esc(x.name)}</a></h3><p><strong>English / 英文：</strong><br>${esc(x.description)}</p>${zh?`<p class="translated-description"><strong>中文翻译：</strong><br>${esc(zh)}</p>`:'<p class="translated-description muted">中文翻译：正在翻译…</p>'}<div class="meta"><span>★ ${Number(x.stars||0).toLocaleString()}</span><span>Fork ${Number(x.forks||0).toLocaleString()}</span><span>${esc(x.language)}</span><span>许可证 ${esc(x.license||'未注明')}</span><span>创建于 ${dateText(x.created)}</span><span>更新于 ${dateText(x.updated)}</span></div>${topics?'<div class="topics">'+topics+'</div>':''}<div class="card-actions"><button class="save" data-url="${x.url}">${saved.has(x.url)?'★ 已收藏':'☆ 收藏项目'}</button><button class="details" data-name="${esc(x.name)}">查看详情</button></div><div class="detail" hidden></div></article>`;
   }).join('')||'<p class="muted">没有找到项目</p>';
   document.querySelectorAll('.details').forEach(b=>b.onclick=async()=>{
     const panel=b.parentElement.nextElementSibling;
@@ -168,7 +173,7 @@ function buildReadmeToc(root,toc){
   toc.hidden=false;toc.innerHTML='<strong>本页目录</strong><ol>'+headings.map(h=>'<li class="toc-level-'+h.tagName.toLowerCase()+'"><a href="#'+h.id+'">'+esc(h.textContent)+'</a></li>').join('')+'</ol>';
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-$('search').oninput=render;$('sort').onchange=render;$('minStars').onchange=render;$('languageFilter').onchange=()=>{language=$('languageFilter').value;render();};$('loadMore').onclick=loadMoreProjects;$('refresh').onclick=()=>load();document.querySelectorAll('[data-feed]').forEach(b=>b.onclick=()=>load(b.dataset.feed));document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));render();});document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;document.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});
+$('search').oninput=render;$('sort').onchange=render;$('minStars').onchange=render;$('languageFilter').onchange=()=>{language=$('languageFilter').value;render();};$('licenseFilter').onchange=()=>{license=$('licenseFilter').value;render();};$('loadMore').onclick=loadMoreProjects;$('refresh').onclick=()=>load();document.querySelectorAll('[data-feed]').forEach(b=>b.onclick=()=>load(b.dataset.feed));document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));render();});document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;document.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});
 $('exportSaved').onclick=()=>{
   const data={format:'jim-favorites',version:1,exportedAt:new Date().toISOString(),favorites:[...saved]};
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -182,8 +187,8 @@ $('importSavedFile').onchange=async event=>{
     if(!Array.isArray(list))throw Error('备份文件格式不正确');
     const valid=list.filter(x=>typeof x==='string'&&/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/?$/.test(x));
     if(!valid.length&&list.length)throw Error('文件中没有有效的 GitHub 项目链接');
-    valid.forEach(x=>saved.add(x));localStorage.setItem('github-radar-saved',JSON.stringify([...saved]));render();
-    $('status').textContent='收藏恢复完成：新增 '+valid.length+' 个有效收藏，当前共 '+saved.size+' 个。';
+    const before=saved.size;valid.forEach(x=>saved.add(x));const added=saved.size-before;localStorage.setItem('github-radar-saved',JSON.stringify([...saved]));render();
+    $('status').textContent='收藏恢复完成：新增 '+added+' 个，跳过重复 '+(valid.length-added)+' 个，当前共 '+saved.size+' 个。';
   }catch(error){$('status').textContent='恢复收藏失败：'+error.message;}
   finally{event.target.value='';}
 };
