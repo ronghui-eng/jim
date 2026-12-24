@@ -25,8 +25,9 @@ app.get('/api/projects', async (req,res) => {
       const since = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       query = `stars:>100 pushed:>=${since}`;
     }
+    const page = Math.min(10, Math.max(1, Number.parseInt(req.query.page || '1', 10) || 1));
     const q = encodeURIComponent(query);
-    const r = await fetch(`https://api.github.com/search/repositories?q=${q}&sort=${feed === 'latest' ? 'created' : 'stars'}&order=desc&per_page=30`, {headers});
+    const r = await fetch(`https://api.github.com/search/repositories?q=${q}&sort=${feed === 'latest' ? 'created' : 'stars'}&order=desc&per_page=30&page=${page}`, {headers});
     if (!r.ok) throw new Error(`GitHub API ${r.status}`);
     const data = await r.json();
     res.json((data.items || []).map(x => ({name:x.full_name, description:x.description || '暂无项目介绍', url:x.html_url, stars:x.stargazers_count, language:x.language || '未注明', updated:x.updated_at, created:x.created_at, topics:x.topics || []})));
