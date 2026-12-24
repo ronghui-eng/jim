@@ -83,25 +83,10 @@ async function translateTextFree(text){
   }
 }
 async function translateReadme(source){
-  const lines=String(source).split('\n'),chunks=[],output=[];
-  let buffer='',inCode=false;
-  const flush=()=>{if(buffer){chunks.push({type:'text',value:buffer});buffer='';}};
-  for(const line of lines){
-    if(line.trim().startsWith('```')||line.trim().startsWith('~~~')){
-      flush();inCode=!inCode;chunks.push({type:'raw',value:line});continue;
-    }
-    if(inCode){chunks.push({type:'raw',value:line});continue;}
-    if(!line.trim()){flush();chunks.push({type:'raw',value:line});continue;}
-    if((buffer+'\n'+line).length>400)flush();
-    buffer+=(buffer?'\n':'')+line;
-  }
-  flush();
-  for(let i=0;i<chunks.length;i++){
-    const part=chunks[i];
-    if(part.type==='raw')output.push(part.value);
-    else{output.push(await translateTextFree(part.value));if(i<chunks.length-1)await new Promise(resolve=>setTimeout(resolve,1200));}
-  }
-  return output.join('\n');
+  const lines=String(source||'').replace(/\r/g,'').split('\n'),out=[];let inCode=false,buffer=[];
+  const flush=async()=>{if(!buffer.length)return;const tokens=[],raw=buffer.join('\n');const safe=raw.replace(/(!?\[[^\]]*\]\([^)]*\)|\x60[^\x60]*\x60|https?:\/\/[^\s)]+|<[^>]+>)/g,m=>{const key='ZXQKEEP'+tokens.length+'QXZ';tokens.push(m);return key;});const translated=await translateTextFree(safe);out.push(translated.replace(/ZXQKEEP(\d+)QXZ/g,(_,n)=>tokens[Number(n)]||''));buffer=[];};
+  for(const line of lines){if(/^\s*(\x60{3}|~~~)/.test(line)){await flush();inCode=!inCode;out.push(line);continue;}if(inCode||!line.trim()){await flush();out.push(line);continue;}buffer.push(line);if(buffer.join('\n').length>=350)await flush();}
+  await flush();return out.join('\n');
 }
 function projectCategory(x){
   const text=[x.name,x.description,x.language,...(x.topics||[])].join(' ').toLowerCase();
@@ -130,14 +115,23 @@ function render(){
     try{
       const r=await fetch('/api/repo?name='+encodeURIComponent(b.dataset.name),{headers:{'x-site-password':password}});
       const d=await r.json();if(!r.ok)throw Error(d.error);
-      panel.innerHTML='<div class="detail-meta">★ '+Number(d.stars).toLocaleString()+' · Fork '+Number(d.forks).toLocaleString()+' · Issue '+Number(d.open_issues).toLocaleString()+'<br>语言：'+esc(d.language)+' · 许可：'+esc(d.license)+'<br>创建：'+dateText(d.created)+' · 最近更新：'+dateText(d.updated)+(d.homepage?'<br>官网：<a href="'+esc(d.homepage)+'" target="_blank" rel="noopener">'+esc(d.homepage)+'</a>':'')+'</div><p>'+esc(d.description)+'</p><h4>README 项目说明</h4><div class="readme-tools"><button class="readme-translate">翻译 README 为中文</button><span class="readme-status muted">点击后开始免费翻译</span></div><h5>英文原文</h5><div class="readme-content readme-original">'+renderMarkdown(d.readme)+'</div><div class="readme-chinese" hidden><h5>中文翻译</h5><div class="readme-content readme-result"></div></div><a href="'+esc(d.html_url)+'" target="_blank" rel="noopener">在 GitHub 打开完整仓库 ↗</a>';
+      panel.innerHTML='<div class="detail-meta">★ '+Number(d.stars).toLocaleString()+' · Fork '+Number(d.forks).toLocaleString()+' · Issue '+Number(d.open_issues).toLocaleString()+'<br>语言：'+esc(d.language)+' · 许可：'+esc(d.license)+'<br>创建：'+dateText(d.created)+' · 最近更新：'+dateText(d.updated)+(d.homepage?'<br>官网：<a href="'+esc(d.homepage)+'" target="_blank" rel="noopener">'+esc(d.homepage)+'</a>':'')+'</div><p>'+esc(d.description)+'</p><h4>README 项目说明</h4><div class="readme-tools"><button class="readme-translate">翻译 README 为中文</button><span class="readme-status muted">点击后开始免费翻译</span></div><div class="readme-view-tools"><button type="button" class="readme-view active" data-readme-view="original">英文原文</button><button type="button" class="readme-view" data-readme-view="chinese">中文译文</button></div><nav class="readme-toc" hidden></nav><section class="readme-pane readme-original-pane"><h5>英文原文</h5><div class="readme-content readme-original">'+renderMarkdown(d.readme)+'</div></section><section class="readme-pane readme-chinese" hidden><h5>中文翻译</h5><div class="readme-content readme-result"></div></section><a href="'+esc(d.html_url)+'" target="_blank" rel="noopener">在 GitHub 打开完整仓库 ↗</a>';
+      const originalPane=panel.querySelector('.readme-original-pane'),chinesePane=panel.querySelector('.readme-chinese'),toc=panel.querySelector('.readme-toc');
+      buildReadmeToc(panel.querySelector('.readme-original'),toc);bindReadmeTools(panel);
+      panel.querySelectorAll('[data-readme-view]').forEach(view=>view.onclick=()=>{
+        const chinese=view.dataset.readmeView==='chinese',hasChinese=!!panel.querySelector('.readme-result').innerHTML;
+        if(chinese&&!hasChinese){panel.querySelector('.readme-status').textContent='请先点击“翻译 README 为中文”';return;}
+        originalPane.hidden=chinese;chinesePane.hidden=!chinese;
+        panel.querySelectorAll('[data-readme-view]').forEach(x=>x.classList.toggle('active',x===view));
+        buildReadmeToc(chinese?panel.querySelector('.readme-result'):panel.querySelector('.readme-original'),toc);
+      });
       panel.querySelector('.readme-translate').onclick=async()=>{
         const btn=panel.querySelector('.readme-translate'),status=panel.querySelector('.readme-status'),area=panel.querySelector('.readme-chinese'),output=panel.querySelector('.readme-result');
-        const cacheKey='github-radar-readme:v1:'+b.dataset.name;
+        const cacheKey='github-radar-readme:v2:'+b.dataset.name;
         const cached=localStorage.getItem(cacheKey);
-        if(cached){output.innerHTML=renderMarkdown(cached);area.hidden=false;status.textContent='已使用本地缓存译文';return;}
+        if(cached){output.innerHTML=renderMarkdown(cached);area.hidden=false;bindReadmeTools(area);status.textContent='已使用本地缓存译文';return;}
         btn.disabled=true;status.textContent='正在逐段翻译 README，请稍候…';
-        try{const translated=await translateReadme(d.readme||'');output.innerHTML=renderMarkdown(translated);area.hidden=false;localStorage.setItem(cacheKey,translated);status.textContent='README 中文翻译完成';}
+        try{const translated=await translateReadme(d.readme||'');output.innerHTML=renderMarkdown(translated);area.hidden=false;bindReadmeTools(area);localStorage.setItem(cacheKey,translated);status.textContent='README 中文翻译完成';panel.querySelector('[data-readme-view="chinese"]').click();buildReadmeToc(output,toc);}
         catch(err){status.textContent='翻译暂时失败：'+err.message;}
         finally{btn.disabled=false;}
       };
@@ -151,42 +145,46 @@ function safeUrl(url){
   try{const u=new URL(url,location.href);return ['http:','https:','mailto:'].includes(u.protocol)?esc(u.href):'#';}catch{return '#';}
 }
 function inlineMarkdown(value){
-  let s=esc(value);
-  const code=[];
-  s=s.replace(/`([^`]+)`/g,(_,v)=>{const k='@@CODE'+code.length+'@@';code.push('<code>'+v+'</code>');return k;});
+  let s=esc(value);const code=[];
+  s=s.replace(/\x60([^\x60]+)\x60/g,(_,v)=>{const k='@@CODE'+code.length+'@@';code.push('<code>'+v+'</code>');return k;});
   s=s.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+)(?:\s+[^)]*)?\)/g,(_,alt,url)=>'<img src="'+safeUrl(url)+'" alt="'+alt+'" loading="lazy">');
   s=s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)(?:\s+[^)]*)?\)/g,(_,label,url)=>'<a href="'+safeUrl(url)+'" target="_blank" rel="noopener noreferrer">'+label+'</a>');
-  s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/__([^_]+)__/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>');
-  s=s.replace(/~~([^~]+)~~/g,'<del>$1</del>');
+  s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/__([^_]+)__/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>').replace(/~~([^~]+)~~/g,'<del>$1</del>');
   return s.replace(/@@CODE(\d+)@@/g,(_,i)=>code[Number(i)]);
 }
+function slugifyHeading(value){return String(value).toLowerCase().replace(/<[^>]*>/g,'').replace(/[^a-z0-9\u4e00-\u9fff]+/g,'-').replace(/^-|-$/g,'')||'section';}
 function renderMarkdown(source){
-  const lines=String(source||'').replace(/\r/g,'').split('\n'),out=[];
-  let paragraph=[],listType='',listItems=[],codeLines=[],inCode=false,codeLang='';
+  const lines=String(source||'').replace(/\r/g,'').split('\n'),out=[];let paragraph=[],listType='',listItems=[],codeLines=[],inCode=false,codeLang='',codeIndex=0,headingCounts={};
   const flushParagraph=()=>{if(paragraph.length){out.push('<p>'+paragraph.map(inlineMarkdown).join('<br>')+'</p>');paragraph=[];}};
-  const flushList=()=>{if(listItems.length){out.push('<'+listType+'>'+listItems.map(x=>'<li>'+inlineMarkdown(x)+'</li>').join('')+'</'+listType+'>');listItems=[];listType='';}};
-  const flushCode=()=>{out.push('<pre><code>'+esc(codeLines.join('\n'))+'</code></pre>');codeLines=[];};
-  for(const line of lines){
-    const fence=line.match(/^\s*(```|~~~)(.*)$/);
+  const flushList=()=>{if(listItems.length){out.push('<'+listType+'>'+listItems.map(x=>'<li>'+x+'</li>').join('')+'</'+listType+'>');listItems=[];listType='';}};
+  const flushCode=()=>{const n=codeIndex++;out.push('<div class="readme-code"><div class="readme-code-bar"><span>'+esc(codeLang||'代码')+'</span><button type="button" class="copy-code" data-code-index="'+n+'">复制代码</button></div><pre><code>'+esc(codeLines.join('\n'))+'</code></pre></div>');codeLines=[];};
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i],fence=line.match(/^\s*(\x60{3}|~~~)(.*)$/);
     if(fence){flushParagraph();flushList();if(!inCode){inCode=true;codeLang=fence[2].trim();}else{flushCode();inCode=false;codeLang='';}continue;}
-    if(inCode){codeLines.push(line);continue;}
-    if(!line.trim()){flushParagraph();flushList();continue;}
-    if(/^\s*</.test(line)&&/^\s*<(?:!--|\/?(?:div|table|script|iframe|style|section|details|summary)\b)/i.test(line)){flushParagraph();flushList();out.push('<p>'+inlineMarkdown(line)+'</p>');continue;}
+    if(inCode){codeLines.push(line);continue;}if(!line.trim()){flushParagraph();flushList();continue;}
     const heading=line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
-    if(heading){flushParagraph();flushList();const n=heading[1].length;out.push('<h'+n+'>'+inlineMarkdown(heading[2])+'</h'+n+'>');continue;}
-    const imageOnly=line.match(/^\s*!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)\s*$/);
-    if(imageOnly){flushParagraph();flushList();out.push('<figure>'+inlineMarkdown(line.trim())+'</figure>');continue;}
-    const quote=line.match(/^\s*>\s?(.*)$/);
-    if(quote){flushParagraph();flushList();out.push('<blockquote>'+inlineMarkdown(quote[1])+'</blockquote>');continue;}
-    const item=line.match(/^\s*(?:[-*+]\s+|\d+[.)]\s+)(.*)$/);
-    if(item){flushParagraph();const type=/^\s*\d+[.)]/.test(line)?'ol':'ul';if(listType&&listType!==type)flushList();listType=type;listItems.push(item[1]);continue;}
+    if(heading){flushParagraph();flushList();const n=heading[1].length,label=heading[2],base=slugifyHeading(label),count=headingCounts[base]||0;headingCounts[base]=count+1;out.push('<h'+n+' id="readme-'+base+(count?'-'+count:'')+'">'+inlineMarkdown(label)+'</h'+n+'>');continue;}
+    if(/^\s*\|?.+\|.+\|?\s*$/.test(line)&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i+1])){
+      flushParagraph();flushList();const rows=[line];i+=2;while(i<lines.length&&/^\s*\|.*\|\s*$/.test(lines[i]))rows.push(lines[i++]);i--;
+      const cells=row=>row.trim().replace(/^\||\|$/g,'').split('|').map(x=>x.trim());
+      let table='<div class="readme-table-wrap"><table><thead><tr>'+cells(rows[0]).map(x=>'<th>'+inlineMarkdown(x)+'</th>').join('')+'</tr></thead><tbody>';
+      rows.slice(1).forEach(r=>{table+='<tr>'+cells(r).map(x=>'<td>'+inlineMarkdown(x)+'</td>').join('')+'</tr>';});out.push(table+'</tbody></table></div>');continue;
+    }
+    const quote=line.match(/^\s*>\s?(.*)$/);if(quote){flushParagraph();flushList();out.push('<blockquote>'+inlineMarkdown(quote[1])+'</blockquote>');continue;}
+    const item=line.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+    if(item){flushParagraph();const type=/^\d/.test(item[2])?'ol':'ul';if(listType&&listType!==type)flushList();listType=type;const task=item[3].match(/^\[([ xX])\]\s*(.*)$/);listItems.push(task?'<span class="task-marker">'+(task[1].toLowerCase()==='x'?'☑':'☐')+'</span> '+inlineMarkdown(task[2]):inlineMarkdown(item[3]));continue;}
     if(/^\s*([-*_])\1\1+\s*$/.test(line)){flushParagraph();flushList();out.push('<hr>');continue;}
     flushList();paragraph.push(line.trim());
   }
-  flushParagraph();flushList();if(inCode)flushCode();
-  return out.join('');
+  flushParagraph();flushList();if(inCode)flushCode();return out.join('');
 }
-
+function bindReadmeTools(root){
+  root.querySelectorAll('.copy-code').forEach(button=>button.onclick=async()=>{const code=button.closest('.readme-code').querySelector('pre code').textContent;try{await navigator.clipboard.writeText(code);button.textContent='已复制';}catch{button.textContent='请手动复制';}setTimeout(()=>button.textContent='复制代码',1600);});
+}
+function buildReadmeToc(root,toc){
+  const headings=[...root.querySelectorAll('h1[id],h2[id],h3[id]')];if(!headings.length){toc.hidden=true;return;}
+  toc.hidden=false;toc.innerHTML='<strong>本页目录</strong><ol>'+headings.map(h=>'<li class="toc-level-'+h.tagName.toLowerCase()+'"><a href="#'+h.id+'">'+esc(h.textContent)+'</a></li>').join('')+'</ol>';
+}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 $('search').oninput=render;$('sort').onchange=render;$('refresh').onclick=()=>load();document.querySelectorAll('[data-feed]').forEach(b=>b.onclick=()=>load(b.dataset.feed));document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));render();});document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{category=b.dataset.category;document.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});
 if(password){$('login').hidden=true;$('app').hidden=false;load();}
