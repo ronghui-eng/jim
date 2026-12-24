@@ -11,7 +11,7 @@ async function load(nextFeed=feed){
   document.querySelectorAll('[data-feed]').forEach(b=>b.classList.toggle('active',b.dataset.feed===feed));
   $('status').textContent=feed==='latest'?'正在查找最近7天新创建的 GitHub 项目…':'正在从 GitHub 获取热门项目…';$('loadMore').hidden=true;
   try{const r=await fetch('/api/projects?feed='+feed+'&page=1',{headers:{'x-site-password':password}});const d=await r.json();if(!r.ok)throw Error(d.error);
-    items=d;hasMore=d.length===30;translations.clear();updateLanguageOptions();updateLicenseOptions();$('status').textContent='已加载 '+items.length+' 个项目，正在翻译中文介绍…';render();translateDescriptions(items);
+    items=d;hasMore=d.length===30;translations.clear();updateLanguageOptions();updateLicenseOptions();updateTagOptions();$('status').textContent='已加载 '+items.length+' 个项目，正在翻译中文介绍…';render();translateDescriptions(items);
   }catch(e){$('status').textContent=e.message;}
 }
 async function loadMoreProjects(){
