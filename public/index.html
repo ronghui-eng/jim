@@ -33,8 +33,10 @@
 
       <section class="control-deck">
         <div class="section-heading"><div><p class="eyebrow">01 / FIND</p><h2>查找与筛选</h2></div><p>组合条件，快速定位项目</p></div>
+        <div class="search-control mobile-search"><input id="search" placeholder="搜索项目名称、英文/中文介绍或语言" aria-label="搜索项目"><button id="clearSearch" type="button" aria-label="清空搜索" title="清空搜索">清空</button></div>
+        <details class="filter-drawer" open><summary><span>筛选条件</span><small>语言、Star、Fork、进度、评分和排序</small><span class="filter-chevron">⌄</span></summary>
         <div class="toolbar">
-          <div class="search-control"><input id="search" placeholder="搜索项目名称、英文/中文介绍或语言" aria-label="搜索项目"><button id="clearSearch" type="button" aria-label="清空搜索" title="清空搜索">清空</button></div>
+          
           <select id="languageFilter" aria-label="按编程语言筛选"><option value="all">全部编程语言</option></select>
           <select id="licenseFilter" aria-label="按开源许可证筛选"><option value="all">全部许可证</option></select>
           <select id="tagFilter" aria-label="按我的标签筛选"><option value="all">全部我的标签</option></select>
@@ -50,6 +52,7 @@
           <button id="saveSearch" type="button" class="button-soft">保存当前筛选</button>
           <button id="deleteSearch" type="button" class="button-soft">删除筛选</button>
         </div>
+        </details>
         <div class="deck-footer"><span class="helper-text">提示：按 <kbd>/</kbd> 或 <kbd>Ctrl</kbd> + <kbd>K</kbd> 可快速搜索</span><button id="refresh" class="button-primary">刷新项目 <span aria-hidden="true">↻</span></button><button id="randomProject" class="button-soft">随机发现</button></div>
       </section>
 
@@ -71,6 +74,13 @@
       <section id="detailModal" class="detail-modal" hidden role="dialog" aria-modal="true" aria-labelledby="detailModalTitle"><div class="detail-modal-panel"><div class="detail-modal-heading"><h2 id="detailModalTitle">项目详情</h2><button id="closeDetail" type="button" aria-label="关闭详情">关闭 ✕</button></div><div id="detailModalBody" class="detail-modal-body"></div></div></section>
       <section id="compareBar" class="compare-bar" hidden><span id="compareCount">已选择 0 个项目</span><button id="openCompare">对比项目</button><button id="clearCompare">清空对比</button></section>
       <section id="compareDialog" class="compare-dialog" hidden><div class="compare-panel"><div class="compare-heading"><h3>项目对比</h3><button id="closeCompare">关闭</button></div><div id="compareContent"></div></div></section>
+      <nav class="mobile-quick-nav" aria-label="手机快捷导航">
+        <button type="button" data-tab="all" class="active"><span>⌂</span><small>发现</small></button>
+        <button type="button" data-tab="saved"><span>♡</span><small>收藏</small></button>
+        <button type="button" data-tab="recent"><span>◷</span><small>浏览</small></button>
+        <button type="button" data-tab="pinned"><span>✦</span><small>关注</small></button>
+        <button type="button" class="mobile-top-button"><span>↑</span><small>顶部</small></button>
+      </nav>
     </section>
   </main>
   <footer class="site-footer"><span class="footer-mark">J</span><span>JIM · 个人开源项目工作台</span><span>数据来自 GitHub 公共 API · 项目内容及许可请以原仓库为准</span></footer>
