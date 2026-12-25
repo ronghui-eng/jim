@@ -103,11 +103,12 @@
 /* Saved filter presets */
 #savedSearchSelect{min-width:170px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:14px}#saveSearch{background:#dbeafe;color:#1e40af}#deleteSearch{background:#f1f5f9;color:#475569}@media(max-width:520px){#savedSearchSelect{width:100%}}
 
-/* Comfortable full-screen project detail reader */
+/* Right-side sliding project detail drawer */
 .detail-modal[hidden]{display:none!important}
-.detail-modal{position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.68);display:flex;align-items:center;justify-content:center;padding:24px}
-.detail-modal-panel{width:min(1120px,100%);height:min(92vh,1000px);background:#fff;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.28)}
-.detail-modal-heading{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 22px;border-bottom:1px solid #e2e8f0;background:#fff}
+.detail-modal{position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.48);display:flex;align-items:stretch;justify-content:flex-end;padding:0}
+.detail-modal-panel{width:min(760px,88vw);height:100%;background:#fff;border-radius:18px 0 0 18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:-18px 0 55px rgba(0,0,0,.2);animation:detailDrawerIn .24s ease-out}
+@keyframes detailDrawerIn{from{transform:translateX(32px);opacity:.85}to{transform:translateX(0);opacity:1}}
+.detail-modal-heading{position:relative;z-index:4;flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 22px;border-bottom:1px solid #e2e8f0;background:#fff}
 .detail-modal-heading h2{font-size:19px;margin:0;overflow-wrap:anywhere}
 .detail-modal-heading button{background:#e2e8f0;color:#334155;white-space:nowrap}
 .detail-modal-body{padding:20px 24px 36px;overflow-y:auto;overscroll-behavior:contain;flex:1;min-height:0}
@@ -117,4 +118,4 @@
 .detail-modal-body .readme-toc{position:sticky;top:0;z-index:3;max-height:180px;overflow:auto}
 .detail-loading,.detail-error{text-align:center;padding:40px;color:#64748b}
 body.modal-open{overflow:hidden}
-@media(max-width:650px){.detail-modal{padding:0}.detail-modal-panel{width:100%;height:100%;max-height:100%;border-radius:0}.detail-modal-heading{padding:12px 15px}.detail-modal-heading h2{font-size:16px}.detail-modal-body{padding:14px 12px 28px}.detail-modal-body .readme-content{padding:14px}}
+@media(max-width:650px){.detail-modal-panel{width:100%;border-radius:0}.detail-modal-heading{padding:12px 15px}.detail-modal-heading h2{font-size:16px}.detail-modal-body{padding:14px 12px 28px}.detail-modal-body .readme-content{padding:14px}}
