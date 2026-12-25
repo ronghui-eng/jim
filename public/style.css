@@ -99,3 +99,6 @@
 
 /* Hidden projects and bulk collection actions */
 .hide-project{margin-top:14px;background:#f1f5f9;color:#475569}.hide-project:hover{background:#e2e8f0}#bulkHide,#bulkCollection{background:#e0e7ff;color:#3730a3}#bulkHide:hover,#bulkCollection:hover{background:#c7d2fe}
+
+/* Saved filter presets */
+#savedSearchSelect{min-width:170px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-size:14px}#saveSearch{background:#dbeafe;color:#1e40af}#deleteSearch{background:#f1f5f9;color:#475569}@media(max-width:520px){#savedSearchSelect{width:100%}}
