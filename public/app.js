@@ -119,36 +119,44 @@ function render(){
   const statusCounts={planned:0,using:0,done:0,ignored:0};Object.values(projectStatuses).forEach(v=>{if(statusCounts[v]!==undefined)statusCounts[v]++;});
   $('summary').textContent='已加载 '+items.length+' 个项目 · 当前符合条件 '+document.querySelectorAll('.project').length+' 个 · 已收藏 '+saved.size+' 个 · 想尝试 '+statusCounts.planned+' · 正在使用 '+statusCounts.using+' · 已完成 '+statusCounts.done+(tab==='recent'?' · 最近浏览 '+recentViewed.length+' 个':'')+' · 重点关注 '+pinnedProjects.size+' 个'+(topicFilter!=='all'?' · 主题：'+topicFilter:'');
   document.querySelectorAll('.hide-project').forEach(b=>b.onclick=()=>{const url=b.dataset.url;if(hiddenProjects.has(url))hiddenProjects.delete(url);else hiddenProjects.add(url);localStorage.setItem('jim-hidden-projects',JSON.stringify([...hiddenProjects]));render();$('status').textContent=hiddenProjects.has(url)?'项目已隐藏，可在「已隐藏」标签中恢复。':'项目已恢复显示。';});
-  document.querySelectorAll('.details').forEach(b=>b.onclick=async()=>{
-    const panel=b.parentElement.nextElementSibling;
-    if(!panel.hidden){panel.hidden=true;b.textContent='查看详情';return;}
-    panel.hidden=false;b.textContent='收起详情';recordRecent(b.dataset.url);if(panel.dataset.loaded==='1')return;
-    panel.textContent='正在读取 GitHub 项目详情和 README…';
+  const detailModal=$('detailModal'),detailPanel=$('detailModalBody');
+  const closeDetail=()=>{detailModal.hidden=true;document.body.classList.remove('modal-open');};
+  $('closeDetail').onclick=closeDetail;
+  detailModal.addEventListener('click',event=>{if(event.target===detailModal)closeDetail();});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!detailModal.hidden)closeDetail();});
+  document.querySelectorAll('.details').forEach(button=>button.onclick=async()=>{
+    const repo=button.dataset.name;recordRecent(button.dataset.url);
+    $('detailModalTitle').textContent=repo;
+    detailModal.hidden=false;document.body.classList.add('modal-open');
+    detailPanel.scrollTop=0;
+    if(detailPanel.dataset.repo===repo&&detailPanel.dataset.loaded==='1')return;
+    detailPanel.dataset.repo=repo;detailPanel.dataset.loaded='0';
+    detailPanel.innerHTML='<p class="detail-loading">正在读取 GitHub 项目详情和 README…</p>';
     try{
-      const r=await fetch('/api/repo?name='+encodeURIComponent(b.dataset.name),{headers:{'x-site-password':password}});
-      const d=await r.json();if(!r.ok)throw Error(d.error);
-      panel.innerHTML='<div class="detail-meta">★ '+Number(d.stars).toLocaleString()+' · Fork '+Number(d.forks).toLocaleString()+' · Issue '+Number(d.open_issues).toLocaleString()+'<br>语言：'+esc(d.language)+' · 许可：'+esc(d.license)+'<br>创建：'+dateText(d.created)+' · 最近更新：'+dateText(d.updated)+(d.homepage?'<br>官网：<a href="'+esc(d.homepage)+'" target="_blank" rel="noopener">'+esc(d.homepage)+'</a>':'')+'</div><p>'+esc(d.description)+'</p><h4>README 项目说明</h4><div class="readme-tools"><button class="readme-translate">翻译 README 为中文</button><span class="readme-status muted">点击后开始免费翻译</span></div><div class="readme-view-tools"><button type="button" class="readme-view active" data-readme-view="original">英文原文</button><button type="button" class="readme-view" data-readme-view="chinese">中文译文</button></div><nav class="readme-toc" hidden></nav><section class="readme-pane readme-original-pane"><h5>英文原文</h5><div class="readme-content readme-original">'+renderMarkdown(d.readme)+'</div></section><section class="readme-pane readme-chinese" hidden><h5>中文翻译</h5><div class="readme-content readme-result"></div></section><a href="'+esc(d.html_url)+'" target="_blank" rel="noopener">在 GitHub 打开完整仓库 ↗</a>';
-      const originalPane=panel.querySelector('.readme-original-pane'),chinesePane=panel.querySelector('.readme-chinese'),toc=panel.querySelector('.readme-toc');
-      buildReadmeToc(panel.querySelector('.readme-original'),toc);bindReadmeTools(panel);
-      panel.querySelectorAll('[data-readme-view]').forEach(view=>view.onclick=()=>{
-        const chinese=view.dataset.readmeView==='chinese',hasChinese=!!panel.querySelector('.readme-result').innerHTML;
-        if(chinese&&!hasChinese){panel.querySelector('.readme-status').textContent='请先点击“翻译 README 为中文”';return;}
+      const response=await fetch('/api/repo?name='+encodeURIComponent(repo),{headers:{'x-site-password':password}});
+      const data=await response.json();if(!response.ok)throw Error(data.error);
+      detailPanel.innerHTML='<div class="detail-meta">★ '+Number(data.stars).toLocaleString()+' · Fork '+Number(data.forks).toLocaleString()+' · Issue '+Number(data.open_issues).toLocaleString()+'<br>语言：'+esc(data.language)+' · 许可：'+esc(data.license)+'<br>创建：'+dateText(data.created)+' · 最近更新：'+dateText(data.updated)+(data.homepage?'<br>官网：<a href="'+esc(data.homepage)+'" target="_blank" rel="noopener">'+esc(data.homepage)+'</a>':'')+'</div><p>'+esc(data.description)+'</p><h4>README 项目说明</h4><div class="readme-tools"><button class="readme-translate">翻译 README 为中文</button><span class="readme-status muted">点击后开始免费翻译</span></div><div class="readme-view-tools"><button type="button" class="readme-view active" data-readme-view="original">英文原文</button><button type="button" class="readme-view" data-readme-view="chinese">中文译文</button></div><nav class="readme-toc" hidden></nav><section class="readme-pane readme-original-pane"><h5>英文原文</h5><div class="readme-content readme-original">'+renderMarkdown(data.readme)+'</div></section><section class="readme-pane readme-chinese" hidden><h5>中文翻译</h5><div class="readme-content readme-result"></div></section><a href="'+esc(data.html_url)+'" target="_blank" rel="noopener">在 GitHub 打开完整仓库 ↗</a>';
+      const originalPane=detailPanel.querySelector('.readme-original-pane'),chinesePane=detailPanel.querySelector('.readme-chinese'),toc=detailPanel.querySelector('.readme-toc');
+      buildReadmeToc(detailPanel.querySelector('.readme-original'),toc);bindReadmeTools(detailPanel);
+      detailPanel.querySelectorAll('[data-readme-view]').forEach(view=>view.onclick=()=>{
+        const chinese=view.dataset.readmeView==='chinese',hasChinese=!!detailPanel.querySelector('.readme-result').innerHTML;
+        if(chinese&&!hasChinese){detailPanel.querySelector('.readme-status').textContent='请先点击“翻译 README 为中文”';return;}
         originalPane.hidden=chinese;chinesePane.hidden=!chinese;
-        panel.querySelectorAll('[data-readme-view]').forEach(x=>x.classList.toggle('active',x===view));
-        buildReadmeToc(chinese?panel.querySelector('.readme-result'):panel.querySelector('.readme-original'),toc);
+        detailPanel.querySelectorAll('[data-readme-view]').forEach(item=>item.classList.toggle('active',item===view));
+        buildReadmeToc(chinese?detailPanel.querySelector('.readme-result'):detailPanel.querySelector('.readme-original'),toc);
+        detailPanel.scrollTop=0;
       });
-      panel.querySelector('.readme-translate').onclick=async()=>{
-        const btn=panel.querySelector('.readme-translate'),status=panel.querySelector('.readme-status'),area=panel.querySelector('.readme-chinese'),output=panel.querySelector('.readme-result');
-        const cacheKey='github-radar-readme:v5:'+b.dataset.name;
-        const cached=localStorage.getItem(cacheKey);
-        if(cached){output.innerHTML=renderMarkdown(cached);area.hidden=false;bindReadmeTools(area);status.textContent='已使用本地缓存译文';panel.querySelector('[data-readme-view="chinese"]').click();buildReadmeToc(output,panel.querySelector('.readme-toc'));return;}
+      detailPanel.querySelector('.readme-translate').onclick=async()=>{
+        const btn=detailPanel.querySelector('.readme-translate'),status=detailPanel.querySelector('.readme-status'),area=detailPanel.querySelector('.readme-chinese'),output=detailPanel.querySelector('.readme-result');
+        const cacheKey='github-radar-readme:v5:'+repo,cached=localStorage.getItem(cacheKey);
+        if(cached){output.innerHTML=renderMarkdown(cached);area.hidden=false;bindReadmeTools(area);status.textContent='已使用本地缓存译文';detailPanel.querySelector('[data-readme-view="chinese"]').click();return;}
         btn.disabled=true;status.textContent='正在逐段翻译 README，请稍候…';
-        try{const translated=await translateReadme(d.readme||'');output.innerHTML=renderMarkdown(translated);area.hidden=false;bindReadmeTools(area);localStorage.setItem(cacheKey,translated);status.textContent='README 中文翻译完成';panel.querySelector('[data-readme-view="chinese"]').click();buildReadmeToc(output,toc);}
-        catch(err){status.textContent='翻译暂时失败：'+err.message;}
+        try{const translated=await translateReadme(data.readme||'');output.innerHTML=renderMarkdown(translated);area.hidden=false;bindReadmeTools(area);localStorage.setItem(cacheKey,translated);status.textContent='README 中文翻译完成';detailPanel.querySelector('[data-readme-view="chinese"]').click();buildReadmeToc(output,toc);}
+        catch(error){status.textContent='翻译暂时失败：'+error.message;}
         finally{btn.disabled=false;}
       };
-      panel.dataset.loaded='1';
-    }catch(e){panel.textContent=e.message;}
+      detailPanel.dataset.loaded='1';
+    }catch(error){detailPanel.innerHTML='<p class="detail-error">读取详情失败：'+esc(error.message)+'</p>';}
   });
   document.querySelectorAll('.topic-filter').forEach(b=>b.onclick=()=>{topicFilter=b.dataset.topic;render();$('status').textContent='已按主题筛选：'+topicFilter+'；再次点击清空筛选可恢复全部。';});
   document.querySelectorAll('.select-project').forEach(input=>input.onchange=()=>{if(input.checked)bulkSelection.add(input.dataset.url);else bulkSelection.delete(input.dataset.url);updateBulkBar();input.closest('.project')?.classList.toggle('bulk-selected',input.checked);});
