@@ -331,3 +331,72 @@ body.modal-open{overflow:hidden}
   .filter-drawer>summary{display:none}
   .mobile-quick-nav{display:none}
 }
+
+
+/* Mobile layout correction: prevent page-level horizontal scrolling and keep controls visible */
+@media(max-width:700px){
+  html,body{width:100%;max-width:100%;overflow-x:clip}
+  body{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+  #app,.site-main,.site-main>section,.control-deck,.library-workspace,
+  .welcome-strip,.workspace-nav,.category-panel,.results-heading,.projects,
+  .project,.detail-modal-panel,.detail-modal-body{min-width:0;max-width:100%}
+  .site-main,.header-inner,.site-footer{width:calc(100% - 24px);max-width:100%}
+  .site-header,.site-main,.site-footer{overflow-x:clip}
+  .brand-lockup,.brand-lockup>div,.section-heading>div{min-width:0}
+  .header-subtitle{overflow-wrap:anywhere}
+  .welcome-strip{min-height:0}
+  .welcome-strip h2,.welcome-strip p:not(.eyebrow){max-width:calc(100% - 28px);overflow-wrap:anywhere}
+  .section-heading{min-width:0}
+  .section-heading h2{overflow-wrap:anywhere}
+  .mobile-search{min-width:0}
+  .mobile-search input{min-width:0}
+  .filter-drawer>summary{min-width:0}
+  .filter-drawer>summary small{min-width:0;overflow-wrap:anywhere}
+  .filter-drawer .toolbar{min-width:0}
+  .filter-drawer .toolbar>*{min-width:0;max-width:100%}
+  .deck-footer{min-width:0}
+  .feed-switch{min-width:0}
+  .feed-switch button{min-width:0;overflow-wrap:anywhere}
+  .workspace-nav{min-width:0}
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:6px;overflow:visible;padding:2px 0}
+  .tabs button{min-width:0;width:100%;padding:9px 5px;white-space:normal;line-height:1.3;overflow-wrap:anywhere}
+  .backup-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:7px;overflow:visible;padding:8px 0 0}
+  .backup-actions button{min-width:0;width:100%;white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+  .category-panel{min-width:0}
+  .categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:7px;overflow:visible;padding:0}
+  .categories button{min-width:0;width:100%;white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+  .projects{grid-template-columns:minmax(0,1fr)}
+  .project{width:100%;overflow:hidden}
+  .project *{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .project .meta{display:flex;flex-wrap:wrap}
+  .project .topics,.personal-tags{display:flex;flex-wrap:wrap}
+  .card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:7px}
+  .card-actions button,.project button{min-width:0;width:100%;white-space:normal;line-height:1.35;overflow-wrap:anywhere}
+  .project-status-row{min-width:0}
+  .project-status-row select{width:1%;max-width:100%}
+  .bulk-bar{width:100%;min-width:0}
+  .bulk-bar>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .compare-bar{position:sticky;bottom:calc(78px + env(safe-area-inset-bottom));width:100%;min-width:0;gap:7px}
+  .compare-bar>*{min-width:0}
+  .compare-bar button{white-space:normal}
+  .detail-modal{width:100%;max-width:100%;overflow:hidden}
+  .detail-modal-panel{width:100%;max-width:100%;min-width:0}
+  .detail-modal-heading{min-width:0}
+  .detail-modal-heading h2{min-width:0;overflow-wrap:anywhere}
+  .detail-modal-body,.detail,.readme-content{min-width:0;max-width:100%}
+  .readme-content img,.readme-content video,.readme-content iframe{max-width:100%;height:auto}
+  .readme-content pre,.readme-code pre{max-width:100%;overflow-x:auto}
+  .readme-table-wrap,.compare-table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .mobile-quick-nav{min-height:62px;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  .mobile-quick-nav button{min-width:0;min-height:48px}
+  .mobile-quick-nav button span{font-size:19px}
+  .mobile-quick-nav button small{font-size:10px}
+  .site-footer{overflow-wrap:anywhere}
+}
+@media(max-width:380px){
+  .tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .categories{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .control-deck,.library-workspace{padding:13px 11px}
+  .project{padding:13px}
+}
